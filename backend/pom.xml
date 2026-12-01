@@ -132,6 +132,13 @@
       <version>${springdoc.version}</version>
     </dependency>
 
+    <!-- Jackson 2 (ObjectMapper, JsonNode) is used directly in ingestion and query; springdoc
+         stopped bringing it with swagger-core 3, so it is declared. Version from the Boot BOM. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+
     <!-- Test: JUnit 5 + Mockito via starter-test, plus Spring Security test support -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

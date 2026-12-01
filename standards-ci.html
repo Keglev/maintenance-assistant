@@ -249,6 +249,15 @@
         fork can share; and the commit it acts on is
         <code>workflow_run.head_sha</code>, never
         <code>github.sha</code>.</li>
+        <li><strong>The tier reports on gh-pages are rebuilt only when
+        the tier’s source or tests changed.</strong> A
+        <code>workflow_run</code> trigger cannot filter by paths, so
+        docs.yml decides in a first job (report-relevant.sh): it
+        compares <code>backend/src</code> or <code>frontend/src</code>
+        between the commit gh-pages records for that tier and the CI
+        commit, and the publish job runs only on a difference. Comparing
+        with the published commit means a source change whose own CI run
+        failed is published by the next green one.</li>
         <li><strong>Checks must fail loudly.</strong> A check that
         passes for the wrong reason (wrong directory, line-ending-blind
         comparison, a probe that never ran) is discarded, not read as

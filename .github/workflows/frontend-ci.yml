@@ -29,11 +29,25 @@ on:
     # the change never touched. The partition lives in claimant-gate.sh.
   push:
     branches: [main]
+    # An allowlist of what goes into the image or its tests, not frontend/**, so
+    # an editor setting or an ignore file never redeploys. A new build input
+    # joins this list in the same change (standards-ci.md). This workflow itself
+    # stays, so a change to it is proven on main at once.
     paths:
-      - 'frontend/**'
+      - 'frontend/src/**'
+      - 'frontend/public/**'
+      - 'frontend/e2e/**'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'frontend/angular.json'
+      - 'frontend/tsconfig*.json'
+      - 'frontend/playwright.config.ts'
+      - 'frontend/nginx.conf'
+      - 'frontend/proxy.conf.json'
+      - 'frontend/Dockerfile'
       - '.github/workflows/frontend-ci.yml'
-      # No markdown file is built, tested or shipped, so a README edit must not
-      # publish and roll out a new image. Pull requests still run every check.
+      # No markdown file is built, tested or shipped. Pull requests still run
+      # every check.
       - '!**/*.md'
 
 permissions:

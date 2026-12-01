@@ -34,6 +34,11 @@ AMENDED 2026-11-13: the mechanism is **claimants**, not paired path lists.
   can never merge.
 - Each claimant's first job calls the reusable claimant-gate.yml (claimant-gate.sh), which decides
   from the PR's diff whether the family is touched; push triggers on main keep their path filters.
+- **A push to main runs a tier's CI only when its image or its tests change.** backend-ci and
+  frontend-ci list their push paths as an allowlist of build inputs (source, tests, build files,
+  Dockerfile, the workflow itself), never the whole tier directory, because every push run
+  redeploys the tier and publishes its reports. A file that starts feeding the build joins the
+  list in the same change; an editor setting or an ignore file never redeploys.
 - The partition lives in claimant-gate.sh alone: no path belongs to two families, and **backend is
   the catch-all**, so a new path is gated by default rather than stranded.
 - **The aggregator** is each claimant's last job, carries the required check name, and runs under

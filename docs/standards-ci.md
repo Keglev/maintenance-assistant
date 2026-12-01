@@ -40,7 +40,12 @@ AMENDED 2026-11-13: the mechanism is **claimants**, not paired path lists.
   redeploys the tier and publishes its reports. A file that starts feeding the build joins the
   list in the same change; an editor setting or an ignore file never redeploys.
 - The partition lives in claimant-gate.sh alone: no path belongs to two families, and **backend is
-  the catch-all**, so a new path is gated by default rather than stranded.
+  the catch-all**, so a new path is gated by default rather than stranded. One exception: the
+  workflows and scripts that only scheduled, manual or release runs use (`is_ci_only`: the watch
+  jobs, the live provider run, release, Dependabot's configuration and their two scripts) belong to
+  no family, because no claimant builds or tests them. A file joins that list only when no claimant
+  reads it; the e2e-stack action, deploy-tier.yml and its callers and the gate itself stay in the
+  backend family.
 - **The aggregator** is each claimant's last job, carries the required check name, and runs under
   `if: always()`, because a skipped job reports success to branch protection. Its verdict is a
   shared script (aggregate-required-check.sh): fail when the claimant gate itself did not succeed,

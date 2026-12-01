@@ -13,7 +13,10 @@
 #
 # THE PARTITION, in one place. docs and frontend are enumerated; BACKEND IS THE
 # CATCH-ALL, so a path in no list lands in the backend family and gets gated
-# rather than stranded. No path belongs to two families.
+# rather than stranded. No path belongs to two families. One named exception:
+# files that only scheduled, manual or release workflows use (is_ci_only) belong
+# to no family, because no build or test of any family reads them; a PR that
+# touches only those passes all three claimants without a run.
 #
 # On a push event the answer is always run=true: the push trigger's path
 # filters have already decided, and this gate only refines pull requests.
@@ -48,6 +51,20 @@ is_docs() {
   return 1
 }
 
+# Workflows and scripts no claimant builds or tests. A file joins this list only
+# when no backend, frontend or docs job reads it; anything that builds, tests or
+# deploys a tier (the e2e-stack action, deploy-tier.yml and its callers, this
+# gate) stays in its family.
+is_ci_only() {
+  case "$1" in
+    .github/workflows/catalogue-watch.yml|.github/workflows/image-watch.yml) return 0 ;;
+    .github/workflows/backend-llm-live-it.yml|.github/workflows/release.yml) return 0 ;;
+    .github/dependabot.yml) return 0 ;;
+    .github/scripts/image-watch.sh|.github/scripts/release-version-check.sh) return 0 ;;
+  esac
+  return 1
+}
+
 is_frontend() {
   case "$1" in
     frontend/*|.github/workflows/frontend-ci.yml) return 0 ;;
@@ -64,7 +81,12 @@ while IFS= read -r f; do
   case "$family" in
     docs)     if is_docs "$f"; then echo "docs: $f"; run=true; fi ;;
     frontend) if is_frontend "$f"; then echo "frontend: $f"; run=true; fi ;;
-    backend)  if ! is_docs "$f" && ! is_frontend "$f"; then echo "backend (catch-all): $f"; run=true; fi ;;
+    backend)
+      if is_ci_only "$f"; then
+        echo "no family (CI only): $f"
+      elif ! is_docs "$f" && ! is_frontend "$f"; then
+        echo "backend (catch-all): $f"; run=true
+      fi ;;
     *) echo "::error::unknown family '$family'"; exit 1 ;;
   esac
 done <<<"$changed"

@@ -1,12 +1,7 @@
 package com.keglevich.maintenanceassistant.query;
 
-import com.github.benmanes.caffeine.cache.Caffeine;
-import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.Bucket;
+import com.keglevich.maintenanceassistant.ratelimit.PerUserBuckets;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * NFR-7, per user: how often one person may ask.
@@ -22,24 +17,17 @@ import java.util.concurrent.ConcurrentMap;
  * that one must survive a restart. If the application is ever run as more than one replica, this
  * class is the thing to move to Redis, and the daily counter already behaves correctly.
  *
- * <p>The bucket map is a Caffeine cache rather than a plain map so idle users are evicted; an
- * unbounded map keyed by user id is a slow leak in a system that anyone with a token can add keys to.
+ * <p>The buckets themselves, their refill and their eviction are {@link PerUserBuckets}.
  */
 @Component
 class QueryRateLimiter {
 
     private final QueryProperties properties;
-    private final ConcurrentMap<String, Bucket> buckets;
+    private final PerUserBuckets buckets;
 
     QueryRateLimiter(QueryProperties properties) {
         this.properties = properties;
-        this.buckets = Caffeine.newBuilder()
-                // Comfortably longer than the refill window, so an active user keeps their bucket
-                // and an inactive one is forgotten rather than accumulating.
-                .expireAfterAccess(Duration.ofMinutes(10))
-                .maximumSize(10_000)
-                .<String, Bucket>build()
-                .asMap();
+        this.buckets = new PerUserBuckets(properties.rateLimitPerMinute());
     }
 
     /**
@@ -50,28 +38,12 @@ class QueryRateLimiter {
      *                                    seconds" reads as an outage
      */
     void check(String subject) {
-        Bucket bucket = buckets.computeIfAbsent(subject, key -> newBucket());
-        var probe = bucket.tryConsumeAndReturnRemaining(1);
-        if (!probe.isConsumed()) {
-            long retryAfterSeconds = Math.max(1, probe.getNanosToWaitForRefill() / 1_000_000_000L);
+        long retryAfterSeconds = buckets.tryConsume(subject);
+        if (retryAfterSeconds > 0) {
             throw new RateLimitExceededException(retryAfterSeconds,
                     "Too many questions in a short time (limit %d per minute). Try again in %d seconds."
                             .formatted(properties.rateLimitPerMinute(), retryAfterSeconds));
         }
-    }
-
-    /**
-     * A greedy refill rather than one whole bucket per minute: tokens come back steadily, so a user
-     * who has just run out waits seconds for the next question instead of up to a minute for all of
-     * them. Same ceiling, far better behaviour for a person.
-     */
-    private Bucket newBucket() {
-        return Bucket.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(properties.rateLimitPerMinute())
-                        .refillGreedy(properties.rateLimitPerMinute(), Duration.ofMinutes(1))
-                        .build())
-                .build();
     }
 
     /** Thrown when a user is over their limit. Becomes a 429. */

@@ -32,7 +32,9 @@ RUN printf '{"commit":"%s"}\n' "$GIT_COMMIT" \
 # The stable line (even minor), not mainline: it keeps receiving rebuilds with Alpine
 # security fixes without new nginx features. A superseded line stops being rebuilt and
 # fails the image scan (image-scan.sh); bump the minor deliberately when it does.
-FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
+# Published as nginx/nginx-unprivileged; the old nginxinc name no longer receives
+# rebuilds, so it stays on a release the scan rejects.
+FROM nginx/nginx-unprivileged:1.30-alpine AS runtime
 
 # The base image lags Alpine's security fixes by days, and the image scan reads a
 # fresh vulnerability database every run, so packages are upgraded at build time.

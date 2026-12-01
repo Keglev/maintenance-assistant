@@ -266,8 +266,9 @@ management:
   endpoints:
     web:
       exposure:
-        # Deliberately narrow: /api/health is the public probe, the rest stays closed.
-        include: health,info
+        # Deliberately narrow: /api/health is the public probe; /actuator/health/readiness is the
+        # compose healthcheck inside the network (Caddy does not route /actuator).
+        include: health
   endpoint:
     health:
       probes:

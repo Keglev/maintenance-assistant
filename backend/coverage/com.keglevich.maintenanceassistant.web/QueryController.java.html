@@ -161,18 +161,17 @@ class QueryController {
      */
     @ExceptionHandler(QueryService.BudgetExhaustedException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-    Map&lt;String, String&gt; onBudgetExhausted(QueryService.BudgetExhaustedException e) {
+    Map&lt;String, String&gt; onBudgetExhausted(QueryService.BudgetExhaustedException ignored) {
 <span class="fc" id="L165">        return Map.of(</span>
                 &quot;reason&quot;, &quot;BUDGET_EXHAUSTED&quot;,
                 &quot;error&quot;, &quot;The assistant has reached today's answer limit. Retrieval and upload still &quot;
-                        + &quot;work; answering resumes tomorrow.&quot;,
-<span class="fc" id="L169">                &quot;detail&quot;, e.getMessage());</span>
+                        + &quot;work; answering resumes tomorrow.&quot;);
     }
 
     @ExceptionHandler(QueryService.ProviderUnavailableException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     Map&lt;String, String&gt; onProviderUnavailable(QueryService.ProviderUnavailableException e) {
-<span class="fc" id="L175">        return Map.of(&quot;reason&quot;, &quot;PROVIDER_UNAVAILABLE&quot;, &quot;error&quot;, e.getMessage());</span>
+<span class="fc" id="L174">        return Map.of(&quot;reason&quot;, &quot;PROVIDER_UNAVAILABLE&quot;, &quot;error&quot;, e.getMessage());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

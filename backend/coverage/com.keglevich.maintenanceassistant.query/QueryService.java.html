@@ -112,7 +112,7 @@ public class QueryService {
 <span class="fc" id="L112">            log.warn(&quot;Chat call refused before it was made: the chat client is not configured &quot;</span>
                     + &quot;(no api-key resolved); retrieval works, answering does not&quot;);
 <span class="fc" id="L114">            throw new ProviderUnavailableException(</span>
-                    &quot;the answer service is not configured (no LLM_API_KEY); retrieval works, answering does not&quot;);
+                    &quot;the answer service is not configured; retrieval works, answering does not&quot;);
         }
 <span class="fc bfc" id="L117" title="All 2 branches covered.">        if (!retriever.machineExists(machineId)) {</span>
 <span class="fc" id="L118">            throw new InvalidQueryException(&quot;unknown machine: &quot; + machineId);</span>
@@ -123,13 +123,15 @@ public class QueryService {
         try {
 <span class="fc" id="L124">            budget.checkHeadroom(2);</span>
 <span class="fc" id="L125">        } catch (ChatBudget.BudgetExhaustedException e) {</span>
-<span class="fc" id="L126">            throw new BudgetExhaustedException(e.getMessage());</span>
-<span class="fc" id="L127">        }</span>
+            // The counts are for the operator; the 503 body carries only the fixed sentence.
+<span class="fc" id="L127">            log.warn(&quot;Question refused: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L128">            throw new BudgetExhaustedException(e.getMessage());</span>
+<span class="fc" id="L129">        }</span>
 
-<span class="fc" id="L129">        float[] questionVector = embed(question);</span>
-<span class="fc" id="L130">        List&lt;String&gt; lexicalTerms = LexicalTerms.extract(question);</span>
-<span class="fc" id="L131">        List&lt;RetrievedChunk&gt; hits = retriever.retrieve(machineId, questionVector, properties.topK(),</span>
-<span class="fc" id="L132">                approvedOnly, lexicalTerms, properties.lexicalWeight());</span>
+<span class="fc" id="L131">        float[] questionVector = embed(question);</span>
+<span class="fc" id="L132">        List&lt;String&gt; lexicalTerms = LexicalTerms.extract(question);</span>
+<span class="fc" id="L133">        List&lt;RetrievedChunk&gt; hits = retriever.retrieve(machineId, questionVector, properties.topK(),</span>
+<span class="fc" id="L134">                approvedOnly, lexicalTerms, properties.lexicalWeight());</span>
 
         // MAX, not hits.get(0). Before ADR-009 the two were the same thing, because the list was
         // ordered by similarity; now the lexical weight can order a chunk first that is not the most
@@ -137,22 +139,22 @@ public class QueryService {
         // a question that has always been Mode A into Mode B — a regression caused entirely by
         // re-ordering. The gate asks &quot;is anything here similar enough&quot;, which is a property of the
         // set and not of its first element.
-<span class="fc" id="L140">        double best = hits.stream().mapToDouble(RetrievedChunk::similarity).max().orElse(0.0);</span>
-<span class="fc bfc" id="L141" title="All 2 branches covered.">        boolean exactTermPresent = hits.stream().anyMatch(hit -&gt; hit.lexicalMatches() &gt; 0);</span>
-<span class="pc bpc" id="L142" title="1 of 4 branches missed.">        boolean grounded = best &gt;= properties.similarityThreshold() || exactTermPresent;</span>
+<span class="fc" id="L142">        double best = hits.stream().mapToDouble(RetrievedChunk::similarity).max().orElse(0.0);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        boolean exactTermPresent = hits.stream().anyMatch(hit -&gt; hit.lexicalMatches() &gt; 0);</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">        boolean grounded = best &gt;= properties.similarityThreshold() || exactTermPresent;</span>
 
-<span class="fc" id="L144">        log.info(&quot;Query on machine {} as {}: {} hits, best similarity {}, threshold {}, &quot;</span>
+<span class="fc" id="L146">        log.info(&quot;Query on machine {} as {}: {} hits, best similarity {}, threshold {}, &quot;</span>
                         + &quot;terms {} matched-in {} chunk(s) -&gt; Mode {}&quot;,
-<span class="fc" id="L146">                machineId, role, hits.size(), String.format(java.util.Locale.ROOT, &quot;%.4f&quot;, best),</span>
-<span class="fc" id="L147">                properties.similarityThreshold(), lexicalTerms,</span>
-<span class="fc bfc" id="L148" title="All 4 branches covered.">                hits.stream().filter(hit -&gt; hit.lexicalMatches() &gt; 0).count(), grounded ? &quot;A&quot; : &quot;B&quot;);</span>
+<span class="fc" id="L148">                machineId, role, hits.size(), String.format(java.util.Locale.ROOT, &quot;%.4f&quot;, best),</span>
+<span class="fc" id="L149">                properties.similarityThreshold(), lexicalTerms,</span>
+<span class="fc bfc" id="L150" title="All 4 branches covered.">                hits.stream().filter(hit -&gt; hit.lexicalMatches() &gt; 0).count(), grounded ? &quot;A&quot; : &quot;B&quot;);</span>
 
         QueryAnswer answer;
         try {
-<span class="fc bfc" id="L152" title="All 2 branches covered.">            answer = grounded</span>
-<span class="fc" id="L153">                    ? answerGrounded(question, machineId, role, hits)</span>
-<span class="fc" id="L154">                    : answerUngrounded(question, machineId, role);</span>
-<span class="fc" id="L155">        } catch (ChatClient.ChatException e) {</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            answer = grounded</span>
+<span class="fc" id="L155">                    ? answerGrounded(question, machineId, role, hits)</span>
+<span class="fc" id="L156">                    : answerUngrounded(question, machineId, role);</span>
+<span class="fc" id="L157">        } catch (ChatClient.ChatException e) {</span>
             // Everything the provider can do to us — a rejected key, a timeout, an unreadable or
             // truncated answer — arrives here as one type, and leaves as one status. The detail is
             // in the log and in the message; what the caller needs to know is that retrying later
@@ -162,13 +164,15 @@ public class QueryService {
             // stack, so the failing throw site had to be inferred from the wording. The exception
             // is the LAST argument, which is how slf4j knows to log the cause chain rather than
             // formatting it into the message.
-<span class="fc" id="L165">            log.warn(&quot;Chat call failed: kind={} {}&quot;, e.kind(), e.getMessage(), e);</span>
-<span class="fc" id="L166">            throw new ProviderUnavailableException(&quot;the answer service is temporarily unavailable: &quot; + e.getMessage());</span>
-<span class="fc" id="L167">        }</span>
+<span class="fc" id="L167">            log.warn(&quot;Chat call failed: kind={} {}&quot;, e.kind(), e.getMessage(), e);</span>
+            // The provider's status, body and endpoint stay in the log line above; the caller gets
+            // a fixed sentence, because the message is returned as the 503 body.
+<span class="fc" id="L170">            throw new ProviderUnavailableException(&quot;the answer service is temporarily unavailable&quot;);</span>
+<span class="fc" id="L171">        }</span>
 
-<span class="fc" id="L169">        cache.put(question, machineId, role, approvedOnly, answer);</span>
-<span class="fc" id="L170">        budget.logUsage();</span>
-<span class="fc" id="L171">        return answer;</span>
+<span class="fc" id="L173">        cache.put(question, machineId, role, approvedOnly, answer);</span>
+<span class="fc" id="L174">        budget.logUsage();</span>
+<span class="fc" id="L175">        return answer;</span>
     }
 
     /**
@@ -178,18 +182,18 @@ public class QueryService {
      */
     private QueryAnswer answerGrounded(String question, UUID machineId, QueryRole role,
                                        List&lt;RetrievedChunk&gt; hits) {
-<span class="fc" id="L181">        List&lt;GroundedPrompt.LabelledSource&gt; sources = labelByProtocol(hits);</span>
+<span class="fc" id="L185">        List&lt;GroundedPrompt.LabelledSource&gt; sources = labelByProtocol(hits);</span>
 
         ChatClient.Completion completion;
         try {
-<span class="fc" id="L185">            completion = chatClient.complete(new ChatClient.Prompt(</span>
-<span class="fc" id="L186">                    GroundedPrompt.system(role),</span>
-<span class="fc" id="L187">                    GroundedPrompt.user(question, sources),</span>
+<span class="fc" id="L189">            completion = chatClient.complete(new ChatClient.Prompt(</span>
+<span class="fc" id="L190">                    GroundedPrompt.system(role),</span>
+<span class="fc" id="L191">                    GroundedPrompt.user(question, sources),</span>
                     GroundedPrompt.SCHEMA_NAME,
-<span class="fc" id="L189">                    GroundedPrompt.schema()));</span>
-<span class="fc" id="L190">        } catch (ChatClient.ChatException e) {</span>
-<span class="pc bpc" id="L191" title="1 of 2 branches missed.">            if (e.kind() != ChatClient.ChatException.Kind.TRUNCATED) {</span>
-<span class="nc" id="L192">                throw e;</span>
+<span class="fc" id="L193">                    GroundedPrompt.schema()));</span>
+<span class="fc" id="L194">        } catch (ChatClient.ChatException e) {</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">            if (e.kind() != ChatClient.ChatException.Kind.TRUNCATED) {</span>
+<span class="nc" id="L196">                throw e;</span>
             }
             // A GROUNDED ANSWER THAT HIT THE CAP IS NOT AN OUTAGE, and reporting it as one is the
             // defect of 2026-08-26: the provider answered, was paid, and the user was shown &quot;nicht
@@ -206,17 +210,17 @@ public class QueryService {
             // THE COST IS A SECOND PAID CALL, accepted: the Mode B call counts against the daily
             // chat budget exactly like the no-citations fall-through above, and headroom for two
             // calls per question is already what checkHeadroom(2) reserves at the top of ask().
-<span class="fc" id="L209">            log.warn(&quot;Mode A truncated ({}, tokens={}, wsRatio={}); degrading to Mode B&quot;,</span>
-<span class="fc" id="L210">                    classify(e.truncation()),</span>
-<span class="pc bpc" id="L211" title="1 of 2 branches missed.">                    e.truncation() == null ? &quot;unknown&quot; : e.truncation().completionTokens(),</span>
-<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                    e.truncation() == null ? &quot;unknown&quot; : e.truncation().whitespaceRatio());</span>
-<span class="fc" id="L213">            return answerUngrounded(question, machineId, role)</span>
-<span class="fc" id="L214">                    .degradedFrom(QueryAnswer.DegradedFrom.TRUNCATED);</span>
-<span class="fc" id="L215">        }</span>
+<span class="fc" id="L213">            log.warn(&quot;Mode A truncated ({}, tokens={}, wsRatio={}); degrading to Mode B&quot;,</span>
+<span class="fc" id="L214">                    classify(e.truncation()),</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                    e.truncation() == null ? &quot;unknown&quot; : e.truncation().completionTokens(),</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">                    e.truncation() == null ? &quot;unknown&quot; : e.truncation().whitespaceRatio());</span>
+<span class="fc" id="L217">            return answerUngrounded(question, machineId, role)</span>
+<span class="fc" id="L218">                    .degradedFrom(QueryAnswer.DegradedFrom.TRUNCATED);</span>
+<span class="fc" id="L219">        }</span>
 
-<span class="fc" id="L217">        Optional&lt;QueryAnswer&gt; assembled = assembler.assembleGrounded(completion.content(), sources);</span>
-<span class="fc bfc" id="L218" title="All 2 branches covered.">        if (assembled.isPresent()) {</span>
-<span class="fc" id="L219">            return assembled.get();</span>
+<span class="fc" id="L221">        Optional&lt;QueryAnswer&gt; assembled = assembler.assembleGrounded(completion.content(), sources);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (assembled.isPresent()) {</span>
+<span class="fc" id="L223">            return assembled.get();</span>
         }
 
         // Nothing the model said was attributable to a retrieved source. Retrieval thought it had an
@@ -225,10 +229,10 @@ public class QueryService {
         // to be worth a warning, and cheap enough to be worth the second call. The warning carries
         // the head of what the model said, because &quot;no valid citations&quot; covers an empty claims
         // list, a cited label that was not offered and malformed output, and the next step differs.
-<span class="fc" id="L228">        log.warn(&quot;Mode A produced no valid citations; falling through to Mode B &quot;</span>
+<span class="fc" id="L232">        log.warn(&quot;Mode A produced no valid citations; falling through to Mode B &quot;</span>
                         + &quot;(completionTokens={}, content=\&quot;{}\&quot;)&quot;,
-<span class="fc" id="L230">                completion.completionTokens(), LogText.head(completion.content()));</span>
-<span class="fc" id="L231">        return answerUngrounded(question, machineId, role);</span>
+<span class="fc" id="L234">                completion.completionTokens(), LogText.head(completion.content()));</span>
+<span class="fc" id="L235">        return answerUngrounded(question, machineId, role);</span>
     }
 
     /**
@@ -241,10 +245,10 @@ public class QueryService {
      * the hypothesis answerable once these lines exist in production.
      */
     private static String classify(TruncatedBody truncation) {
-<span class="pc bpc" id="L244" title="1 of 2 branches missed.">        if (truncation == null) {</span>
-<span class="nc" id="L245">            return &quot;unknown&quot;;</span>
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">        if (truncation == null) {</span>
+<span class="nc" id="L249">            return &quot;unknown&quot;;</span>
         }
-<span class="fc bfc" id="L247" title="All 2 branches covered.">        return truncation.refusalShaped() ? &quot;refusalShaped&quot; : &quot;overrun&quot;;</span>
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        return truncation.refusalShaped() ? &quot;refusalShaped&quot; : &quot;overrun&quot;;</span>
     }
 
     /**
@@ -256,42 +260,42 @@ public class QueryService {
      * as though it were two independent pieces of evidence.
      */
     private List&lt;GroundedPrompt.LabelledSource&gt; labelByProtocol(List&lt;RetrievedChunk&gt; hits) {
-<span class="fc" id="L259">        LinkedHashMap&lt;UUID, List&lt;RetrievedChunk&gt;&gt; byProtocol = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L260" title="All 2 branches covered.">        for (RetrievedChunk hit : hits) {</span>
+<span class="fc" id="L263">        LinkedHashMap&lt;UUID, List&lt;RetrievedChunk&gt;&gt; byProtocol = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        for (RetrievedChunk hit : hits) {</span>
             // Above the threshold, OR carrying an exact term the question asked for. The second
             // clause has to be here as well as at the gate: a question grounded ONLY by its code —
             // &quot;Was bedeutet KOM-04?&quot;, whose protocol scores 0.4288 — would otherwise be routed to
             // Mode A and then offered no sources at all, produce no citation, and fall through to
             // Mode B anyway. The gate and the source list must agree on what counts as evidence.
-<span class="pc bpc" id="L266" title="1 of 4 branches missed.">            if (hit.similarity() &gt;= properties.similarityThreshold() || hit.lexicalMatches() &gt; 0) {</span>
-<span class="fc" id="L267">                byProtocol.computeIfAbsent(hit.protocolId(), key -&gt; new ArrayList&lt;&gt;()).add(hit);</span>
+<span class="pc bpc" id="L270" title="1 of 4 branches missed.">            if (hit.similarity() &gt;= properties.similarityThreshold() || hit.lexicalMatches() &gt; 0) {</span>
+<span class="fc" id="L271">                byProtocol.computeIfAbsent(hit.protocolId(), key -&gt; new ArrayList&lt;&gt;()).add(hit);</span>
             }
-<span class="fc" id="L269">        }</span>
-<span class="fc" id="L270">        List&lt;GroundedPrompt.LabelledSource&gt; sources = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L271">        int label = 1;</span>
-<span class="fc bfc" id="L272" title="All 2 branches covered.">        for (List&lt;RetrievedChunk&gt; chunks : byProtocol.values()) {</span>
+<span class="fc" id="L273">        }</span>
+<span class="fc" id="L274">        List&lt;GroundedPrompt.LabelledSource&gt; sources = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L275">        int label = 1;</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        for (List&lt;RetrievedChunk&gt; chunks : byProtocol.values()) {</span>
             // The head carries the protocol's identity — title, code, date and approval are the same
             // on every chunk of one protocol — but NOT its score. Since ADR-009 the list is ordered
             // by the fused score, so the two numbers a reader decomposes are taken across the
             // protocol's chunks rather than off whichever one happened to rank first.
-<span class="fc" id="L277">            RetrievedChunk head = chunks.get(0);</span>
-<span class="fc" id="L278">            double similarity = chunks.stream().mapToDouble(RetrievedChunk::similarity).max().orElseThrow();</span>
-<span class="fc" id="L279">            int lexicalMatches = chunks.stream().mapToInt(RetrievedChunk::lexicalMatches).max().orElse(0);</span>
-<span class="fc" id="L280">            sources.add(new GroundedPrompt.LabelledSource(</span>
-<span class="fc" id="L281">                    &quot;P&quot; + label++, head.protocolId(), head.title(), head.errorCode(),</span>
-<span class="fc" id="L282">                    head.incidentDate(), similarity, lexicalMatches,</span>
-<span class="fc" id="L283">                    chunks.stream().map(RetrievedChunk::content).toList(),</span>
-<span class="fc" id="L284">                    head.approved()));</span>
-<span class="fc" id="L285">        }</span>
-<span class="fc" id="L286">        return sources;</span>
+<span class="fc" id="L281">            RetrievedChunk head = chunks.get(0);</span>
+<span class="fc" id="L282">            double similarity = chunks.stream().mapToDouble(RetrievedChunk::similarity).max().orElseThrow();</span>
+<span class="fc" id="L283">            int lexicalMatches = chunks.stream().mapToInt(RetrievedChunk::lexicalMatches).max().orElse(0);</span>
+<span class="fc" id="L284">            sources.add(new GroundedPrompt.LabelledSource(</span>
+<span class="fc" id="L285">                    &quot;P&quot; + label++, head.protocolId(), head.title(), head.errorCode(),</span>
+<span class="fc" id="L286">                    head.incidentDate(), similarity, lexicalMatches,</span>
+<span class="fc" id="L287">                    chunks.stream().map(RetrievedChunk::content).toList(),</span>
+<span class="fc" id="L288">                    head.approved()));</span>
+<span class="fc" id="L289">        }</span>
+<span class="fc" id="L290">        return sources;</span>
     }
 
     private QueryAnswer answerUngrounded(String question, UUID machineId, QueryRole role) {
-<span class="fc" id="L290">        ChatClient.Completion completion = chatClient.complete(new ChatClient.Prompt(</span>
-<span class="fc" id="L291">                UngroundedPrompt.system(role),</span>
-<span class="fc" id="L292">                UngroundedPrompt.user(question),</span>
+<span class="fc" id="L294">        ChatClient.Completion completion = chatClient.complete(new ChatClient.Prompt(</span>
+<span class="fc" id="L295">                UngroundedPrompt.system(role),</span>
+<span class="fc" id="L296">                UngroundedPrompt.user(question),</span>
                 UngroundedPrompt.SCHEMA_NAME,
-<span class="fc" id="L294">                UngroundedPrompt.schema()));</span>
+<span class="fc" id="L298">                UngroundedPrompt.schema()));</span>
         // THE COUNT IS ATTACHED HERE AND NOWHERE ELSE, so every route to Mode B carries it:
         // retrieval below the threshold, a truncated grounded answer, and a grounded answer
         // with no attributable citation all arrive through this method. Attaching it at the
@@ -299,8 +303,8 @@ public class QueryService {
         //
         // It is a SECOND read of the database on a path that has just made a provider call, so
         // it costs nothing anyone can measure against the seconds the answer took.
-<span class="fc" id="L302">        return assembler.assembleUngrounded(completion.content())</span>
-<span class="fc" id="L303">                .withProtocolCount(machines.countLiveProtocols(machineId));</span>
+<span class="fc" id="L306">        return assembler.assembleUngrounded(completion.content())</span>
+<span class="fc" id="L307">                .withProtocolCount(machines.countLiveProtocols(machineId));</span>
     }
 
     /**
@@ -315,20 +319,20 @@ public class QueryService {
     private float[] embed(String question) {
         EmbeddingClient.EmbeddingBatch batch;
         try {
-<span class="fc" id="L318">            batch = embeddingClient.embed(List.of(question));</span>
-<span class="nc" id="L319">        } catch (EmbeddingClient.EmbeddingException e) {</span>
-<span class="nc" id="L320">            log.warn(&quot;Question embedding failed: {}&quot;, e.getMessage(), e);</span>
-<span class="nc" id="L321">            throw new ProviderUnavailableException(&quot;the search service is temporarily unavailable: &quot; + e.getMessage());</span>
-<span class="fc" id="L322">        }</span>
-<span class="pc bpc" id="L323" title="1 of 2 branches missed.">        if (batch.vectors().size() != 1) {</span>
+<span class="fc" id="L322">            batch = embeddingClient.embed(List.of(question));</span>
+<span class="nc" id="L323">        } catch (EmbeddingClient.EmbeddingException e) {</span>
+<span class="nc" id="L324">            log.warn(&quot;Question embedding failed: {}&quot;, e.getMessage(), e);</span>
+<span class="nc" id="L325">            throw new ProviderUnavailableException(&quot;the search service is temporarily unavailable&quot;);</span>
+<span class="fc" id="L326">        }</span>
+<span class="pc bpc" id="L327" title="1 of 2 branches missed.">        if (batch.vectors().size() != 1) {</span>
             // Also silent until now, and the count is the whole diagnosis: a batch of one that
             // came back empty is a different provider fault from one that came back with three,
             // and neither is visible from the 503 the caller receives.
-<span class="nc" id="L327">            log.warn(&quot;Question embedding returned {} vectors for 1 input; expected exactly 1&quot;,</span>
-<span class="nc" id="L328">                    batch.vectors().size());</span>
-<span class="nc" id="L329">            throw new ProviderUnavailableException(&quot;embedding provider returned no vector for the question&quot;);</span>
+<span class="nc" id="L331">            log.warn(&quot;Question embedding returned {} vectors for 1 input; expected exactly 1&quot;,</span>
+<span class="nc" id="L332">                    batch.vectors().size());</span>
+<span class="nc" id="L333">            throw new ProviderUnavailableException(&quot;embedding provider returned no vector for the question&quot;);</span>
         }
-<span class="fc" id="L331">        return batch.vectors().get(0);</span>
+<span class="fc" id="L335">        return batch.vectors().get(0);</span>
     }
 
     // ---------------------------------------------------------------------------------------
@@ -345,8 +349,8 @@ public class QueryService {
     public static class InvalidQueryException extends RuntimeException {
         private static final long serialVersionUID = 1L;
         InvalidQueryException(String message) {
-<span class="fc" id="L348">            super(message);</span>
-<span class="fc" id="L349">        }</span>
+<span class="fc" id="L352">            super(message);</span>
+<span class="fc" id="L353">        }</span>
     }
 
     /** This user is asking too fast (NFR-7). Becomes a 429 with a Retry-After. */
@@ -356,12 +360,12 @@ public class QueryService {
         private final long retryAfterSeconds;
 
         RateLimitedException(long retryAfterSeconds, String message) {
-<span class="fc" id="L359">            super(message);</span>
-<span class="fc" id="L360">            this.retryAfterSeconds = retryAfterSeconds;</span>
-<span class="fc" id="L361">        }</span>
+<span class="fc" id="L363">            super(message);</span>
+<span class="fc" id="L364">            this.retryAfterSeconds = retryAfterSeconds;</span>
+<span class="fc" id="L365">        }</span>
 
         public long retryAfterSeconds() {
-<span class="fc" id="L364">            return retryAfterSeconds;</span>
+<span class="fc" id="L368">            return retryAfterSeconds;</span>
         }
     }
 
@@ -369,16 +373,16 @@ public class QueryService {
     public static class BudgetExhaustedException extends RuntimeException {
         private static final long serialVersionUID = 1L;
         BudgetExhaustedException(String message) {
-<span class="fc" id="L372">            super(message);</span>
-<span class="fc" id="L373">        }</span>
+<span class="fc" id="L376">            super(message);</span>
+<span class="fc" id="L377">        }</span>
     }
 
     /** Answering is impossible right now — no key, or the provider is unreachable. Becomes a 503. */
     public static class ProviderUnavailableException extends RuntimeException {
         private static final long serialVersionUID = 1L;
         ProviderUnavailableException(String message) {
-<span class="fc" id="L380">            super(message);</span>
-<span class="fc" id="L381">        }</span>
+<span class="fc" id="L384">            super(message);</span>
+<span class="fc" id="L385">        }</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

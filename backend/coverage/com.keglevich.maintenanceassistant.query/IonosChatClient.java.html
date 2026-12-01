@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IonosChatClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">maintenance-assistant</a> &gt; <a href="index.source.html" class="el_package">com.keglevich.maintenanceassistant.query</a> &gt; <span class="el_source">IonosChatClient.java</span></div><h1>IonosChatClient.java</h1><pre class="source lang-java linenums">package com.keglevich.maintenanceassistant.query;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.keglevich.maintenanceassistant.provider.ProviderResponses;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -37,7 +38,7 @@ import java.util.Map;
 @Component
 class IonosChatClient implements ChatClient {
 
-<span class="fc" id="L40">    private static final Logger log = LoggerFactory.getLogger(IonosChatClient.class);</span>
+<span class="fc" id="L41">    private static final Logger log = LoggerFactory.getLogger(IonosChatClient.class);</span>
 
     private final ChatProperties properties;
     private final ChatBudget budget;
@@ -46,61 +47,61 @@ class IonosChatClient implements ChatClient {
     // RestClient.builder() rather than the auto-configured builder bean, for the same reason the
     // embedding client does it: one external provider, its own timeouts, its own auth header, and
     // no business inheriting interceptors added for the application's own HTTP calls.
-<span class="fc" id="L49">    IonosChatClient(ChatProperties properties, ChatBudget budget) {</span>
-<span class="fc" id="L50">        this.properties = properties;</span>
-<span class="fc" id="L51">        this.budget = budget;</span>
+<span class="fc" id="L50">    IonosChatClient(ChatProperties properties, ChatBudget budget) {</span>
+<span class="fc" id="L51">        this.properties = properties;</span>
+<span class="fc" id="L52">        this.budget = budget;</span>
 
         // java.net.http rather than HttpURLConnection, for the reason recorded on the embedding
         // client: HttpURLConnection swallows the body of a 401, so a revoked key was the one
         // rejection whose provider sentence never reached the person reading the failure. Same
         // timeout contract, split because JdkClientHttpRequestFactory has no setConnectTimeout —
         // connect on the HttpClient, read on the factory (spring-web 7.0.8, checked).
-<span class="fc" id="L58">        HttpClient httpClient = HttpClient.newBuilder()</span>
-<span class="fc" id="L59">                .connectTimeout(Duration.ofSeconds(10))</span>
-<span class="fc" id="L60">                .build();</span>
-<span class="fc" id="L61">        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);</span>
-<span class="fc" id="L62">        requestFactory.setReadTimeout(properties.timeout());</span>
+<span class="fc" id="L59">        HttpClient httpClient = HttpClient.newBuilder()</span>
+<span class="fc" id="L60">                .connectTimeout(Duration.ofSeconds(10))</span>
+<span class="fc" id="L61">                .build();</span>
+<span class="fc" id="L62">        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);</span>
+<span class="fc" id="L63">        requestFactory.setReadTimeout(properties.timeout());</span>
 
-<span class="fc" id="L64">        this.restClient = RestClient.builder()</span>
-<span class="fc bfc" id="L65" title="All 2 branches covered.">                .baseUrl(properties.baseUrl() == null ? &quot;&quot; : properties.baseUrl())</span>
-<span class="fc" id="L66">                .defaultHeader(HttpHeaders.AUTHORIZATION, &quot;Bearer &quot; + properties.apiKey())</span>
-<span class="fc" id="L67">                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)</span>
-<span class="fc" id="L68">                .requestFactory(requestFactory)</span>
-<span class="fc" id="L69">                .build();</span>
+<span class="fc" id="L65">        this.restClient = RestClient.builder()</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">                .baseUrl(properties.baseUrl() == null ? &quot;&quot; : properties.baseUrl())</span>
+<span class="fc" id="L67">                .defaultHeader(HttpHeaders.AUTHORIZATION, &quot;Bearer &quot; + properties.apiKey())</span>
+<span class="fc" id="L68">                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)</span>
+<span class="fc" id="L69">                .requestFactory(requestFactory)</span>
+<span class="fc" id="L70">                .build();</span>
 
-<span class="fc" id="L71">        log.info(&quot;Chat provider: {} model={} maxTokens={} temperature={} reasoningModel={} dailyCallBudget={}&quot;,</span>
-<span class="fc" id="L72">                properties.baseUrl(), properties.model(), properties.maxTokens(),</span>
-<span class="fc" id="L73">                properties.temperature(), properties.isReasoningModel(), properties.dailyCallBudget());</span>
-<span class="fc" id="L74">    }</span>
+<span class="fc" id="L72">        log.info(&quot;Chat provider: {} model={} maxTokens={} temperature={} reasoningModel={} dailyCallBudget={}&quot;,</span>
+<span class="fc" id="L73">                properties.baseUrl(), properties.model(), properties.maxTokens(),</span>
+<span class="fc" id="L74">                properties.temperature(), properties.isReasoningModel(), properties.dailyCallBudget());</span>
+<span class="fc" id="L75">    }</span>
 
     @Override
     public String model() {
-<span class="fc" id="L78">        return properties.model();</span>
+<span class="fc" id="L79">        return properties.model();</span>
     }
 
     @Override
     public boolean isConfigured() {
-<span class="fc" id="L83">        return properties.isConfigured();</span>
+<span class="fc" id="L84">        return properties.isConfigured();</span>
     }
 
     @Override
     public Completion complete(Prompt prompt) {
-<span class="fc" id="L88">        long startedAt = System.nanoTime();</span>
-<span class="fc" id="L89">        ChatResponse response = callWithRetry(buildBody(prompt));</span>
-<span class="fc" id="L90">        long millis = (System.nanoTime() - startedAt) / 1_000_000L;</span>
+<span class="fc" id="L89">        long startedAt = System.nanoTime();</span>
+<span class="fc" id="L90">        ChatResponse response = callWithRetry(buildBody(prompt));</span>
+<span class="fc" id="L91">        long millis = (System.nanoTime() - startedAt) / 1_000_000L;</span>
 
-<span class="fc" id="L92">        String content = response.content();</span>
-<span class="fc bfc" id="L93" title="All 4 branches covered.">        if (content == null || content.isBlank()) {</span>
+<span class="fc" id="L93">        String content = response.content();</span>
+<span class="fc bfc" id="L94" title="All 4 branches covered.">        if (content == null || content.isBlank()) {</span>
             // Named rather than reported as &quot;the model said nothing&quot;, because the one way this
             // happens in practice has a fix: a reasoning model without reasoning_effort &quot;none&quot;
             // burns the whole output cap on its reasoning field (ADR-002 caveat 3), and the
             // symptom looks like a truncation bug rather than a configuration one.
-<span class="fc" id="L98">            throw new ChatException(ChatException.Kind.EMPTY,</span>
+<span class="fc" id="L99">            throw new ChatException(ChatException.Kind.EMPTY,</span>
                     &quot;model %s returned empty content (finish_reason=%s)%s&quot;
-<span class="fc" id="L100">                    .formatted(properties.model(), response.finishReason(),</span>
-<span class="fc bfc" id="L101" title="All 2 branches covered.">                            properties.isReasoningModel() ? &quot;&quot; : &quot; — is this a reasoning model?&quot;));</span>
+<span class="fc" id="L101">                    .formatted(properties.model(), response.finishReason(),</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                            properties.isReasoningModel() ? &quot;&quot; : &quot; — is this a reasoning model?&quot;));</span>
         }
-<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (&quot;length&quot;.equals(response.finishReason())) {</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (&quot;length&quot;.equals(response.finishReason())) {</span>
             // The answer is JSON, so a truncated one is not a shorter answer, it is an unparseable
             // one. Failing here names the cap instead of letting a parse error blame the model.
             //
@@ -109,19 +110,19 @@ class IonosChatClient implements ChatClient {
             // whitespace ratio above 0.9 with refusalShaped=true is the constrained-decoding
             // degeneration, and a tail of German prose is an answer that genuinely needed more
             // room. Nothing here decides between them — that is W-3's job with this evidence.
-<span class="fc" id="L112">            TruncatedBody anatomy = TruncatedBody.of(content, response.completionTokens());</span>
-<span class="fc" id="L113">            log.warn(&quot;chat truncated: model={} maxTokens={} {}&quot;,</span>
-<span class="fc" id="L114">                    properties.model(), properties.maxTokens(), anatomy);</span>
-<span class="fc" id="L115">            throw new ChatException(ChatException.Kind.TRUNCATED,</span>
+<span class="fc" id="L113">            TruncatedBody anatomy = TruncatedBody.of(content, response.completionTokens());</span>
+<span class="fc" id="L114">            log.warn(&quot;chat truncated: model={} maxTokens={} {}&quot;,</span>
+<span class="fc" id="L115">                    properties.model(), properties.maxTokens(), anatomy);</span>
+<span class="fc" id="L116">            throw new ChatException(ChatException.Kind.TRUNCATED,</span>
                     &quot;answer truncated at the max-tokens cap of %d after %d completion tokens: %s [%s]&quot;
-<span class="fc" id="L117">                            .formatted(properties.maxTokens(), response.completionTokens(),</span>
-<span class="fc" id="L118">                                    preview(content), anatomy),</span>
+<span class="fc" id="L118">                            .formatted(properties.maxTokens(), response.completionTokens(),</span>
+<span class="fc" id="L119">                                    preview(content), anatomy),</span>
                     anatomy);
         }
 
-<span class="fc" id="L122">        log.info(&quot;Chat answer: model={} promptTokens={} completionTokens={} in {} ms&quot;,</span>
-<span class="fc" id="L123">                properties.model(), response.promptTokens(), response.completionTokens(), millis);</span>
-<span class="fc" id="L124">        return new Completion(content, response.promptTokens(), response.completionTokens(), millis);</span>
+<span class="fc" id="L123">        log.info(&quot;Chat answer: model={} promptTokens={} completionTokens={} in {} ms&quot;,</span>
+<span class="fc" id="L124">                properties.model(), response.promptTokens(), response.completionTokens(), millis);</span>
+<span class="fc" id="L125">        return new Completion(content, response.promptTokens(), response.completionTokens(), millis);</span>
     }
 
     /**
@@ -129,29 +130,29 @@ class IonosChatClient implements ChatClient {
      * {@code reasoning_effort} is a conditional put and the wire order stays readable in a log.
      */
     private Map&lt;String, Object&gt; buildBody(Prompt prompt) {
-<span class="fc" id="L132">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc" id="L133">        body.put(&quot;model&quot;, properties.model());</span>
-<span class="fc" id="L134">        body.put(&quot;messages&quot;, List.of(</span>
-<span class="fc" id="L135">                Map.of(&quot;role&quot;, &quot;system&quot;, &quot;content&quot;, prompt.system()),</span>
-<span class="fc" id="L136">                Map.of(&quot;role&quot;, &quot;user&quot;, &quot;content&quot;, prompt.user())));</span>
+<span class="fc" id="L133">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L134">        body.put(&quot;model&quot;, properties.model());</span>
+<span class="fc" id="L135">        body.put(&quot;messages&quot;, List.of(</span>
+<span class="fc" id="L136">                Map.of(&quot;role&quot;, &quot;system&quot;, &quot;content&quot;, prompt.system()),</span>
+<span class="fc" id="L137">                Map.of(&quot;role&quot;, &quot;user&quot;, &quot;content&quot;, prompt.user())));</span>
         // NFR-7, on every single call. The spike measured that it never binds in practice — the
         // longest answer was 195 tokens — so this costs nothing in answer quality and is pure
         // runaway protection, which is the only kind of cap worth having.
-<span class="fc" id="L140">        body.put(&quot;max_tokens&quot;, properties.maxTokens());</span>
-<span class="fc" id="L141">        body.put(&quot;temperature&quot;, properties.temperature());</span>
+<span class="fc" id="L141">        body.put(&quot;max_tokens&quot;, properties.maxTokens());</span>
+<span class="fc" id="L142">        body.put(&quot;temperature&quot;, properties.temperature());</span>
         // ADR-002: an uncited claim is unrepresentable in this schema. strict=true was accepted
         // first try by every model on both providers in the spike, so there is no json_object
         // fallback here — a provider that cannot do this is a provider change, not a code path.
-<span class="fc" id="L145">        body.put(&quot;response_format&quot;, Map.of(</span>
+<span class="fc" id="L146">        body.put(&quot;response_format&quot;, Map.of(</span>
                 &quot;type&quot;, &quot;json_schema&quot;,
-<span class="fc" id="L147">                &quot;json_schema&quot;, Map.of(</span>
-<span class="fc" id="L148">                        &quot;name&quot;, prompt.schemaName(),</span>
-<span class="fc" id="L149">                        &quot;strict&quot;, true,</span>
-<span class="fc" id="L150">                        &quot;schema&quot;, prompt.schema())));</span>
-<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (properties.isReasoningModel()) {</span>
-<span class="fc" id="L152">            body.put(&quot;reasoning_effort&quot;, &quot;none&quot;);</span>
+<span class="fc" id="L148">                &quot;json_schema&quot;, Map.of(</span>
+<span class="fc" id="L149">                        &quot;name&quot;, prompt.schemaName(),</span>
+<span class="fc" id="L150">                        &quot;strict&quot;, true,</span>
+<span class="fc" id="L151">                        &quot;schema&quot;, prompt.schema())));</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (properties.isReasoningModel()) {</span>
+<span class="fc" id="L153">            body.put(&quot;reasoning_effort&quot;, &quot;none&quot;);</span>
         }
-<span class="fc" id="L154">        return body;</span>
+<span class="fc" id="L155">        return body;</span>
     }
 
     /**
@@ -165,81 +166,60 @@ class IonosChatClient implements ChatClient {
      * requests are not billed.
      */
     private ChatResponse callWithRetry(Map&lt;String, Object&gt; body) {
-<span class="fc" id="L168">        Duration backoff = properties.retryBackoff();</span>
-<span class="fc" id="L169">        RuntimeException last = null;</span>
+<span class="fc" id="L169">        Duration backoff = properties.retryBackoff();</span>
+<span class="fc" id="L170">        RuntimeException last = null;</span>
 
-<span class="fc bfc" id="L171" title="All 2 branches covered.">        for (int attempt = 0; attempt &lt;= properties.maxRetries(); attempt++) {</span>
-<span class="fc bfc" id="L172" title="All 2 branches covered.">            if (last != null) {</span>
-<span class="fc" id="L173">                log.warn(&quot;Chat call failed ({}), retry {} of {} in {}&quot;,</span>
-<span class="fc" id="L174">                        last.getMessage(), attempt, properties.maxRetries(), backoff);</span>
-<span class="fc" id="L175">                sleep(backoff);</span>
-<span class="fc" id="L176">                backoff = backoff.multipliedBy(2);</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (int attempt = 0; attempt &lt;= properties.maxRetries(); attempt++) {</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (last != null) {</span>
+<span class="fc" id="L174">                log.warn(&quot;Chat call failed ({}), retry {} of {} in {}&quot;,</span>
+<span class="fc" id="L175">                        last.getMessage(), attempt, properties.maxRetries(), backoff);</span>
+<span class="fc" id="L176">                sleep(backoff);</span>
+<span class="fc" id="L177">                backoff = backoff.multipliedBy(2);</span>
             }
             try {
-<span class="fc" id="L179">                ChatResponse response = restClient.post()</span>
-<span class="fc" id="L180">                        .uri(&quot;/chat/completions&quot;)</span>
-<span class="fc" id="L181">                        .body(body)</span>
-<span class="fc" id="L182">                        .retrieve()</span>
-<span class="fc" id="L183">                        .body(ChatResponse.class);</span>
+<span class="fc" id="L180">                ChatResponse response = restClient.post()</span>
+<span class="fc" id="L181">                        .uri(&quot;/chat/completions&quot;)</span>
+<span class="fc" id="L182">                        .body(body)</span>
+<span class="fc" id="L183">                        .retrieve()</span>
+<span class="fc" id="L184">                        .body(ChatResponse.class);</span>
                 // Counted here, not by the caller: the money is spent when the provider serves the
                 // request, whatever happens to the response afterwards.
-<span class="fc" id="L186">                recordUsage(response);</span>
-<span class="fc bfc" id="L187" title="All 2 branches covered.">                if (response == null) {</span>
-<span class="fc" id="L188">                    throw new ChatException(ChatException.Kind.UNREADABLE, &quot;provider returned an empty body&quot;);</span>
+<span class="fc" id="L187">                recordUsage(response);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">                if (response == null) {</span>
+<span class="fc" id="L189">                    throw new ChatException(ChatException.Kind.UNREADABLE, &quot;provider returned an empty body&quot;);</span>
                 }
-<span class="fc" id="L190">                return response;</span>
-<span class="nc" id="L191">            } catch (org.springframework.http.converter.HttpMessageConversionException e) {</span>
+<span class="fc" id="L191">                return response;</span>
+<span class="nc" id="L192">            } catch (org.springframework.http.converter.HttpMessageConversionException e) {</span>
                 // Answered and billed for; we simply could not read it. Terminal, because a retry
                 // produces the same unreadable response at the same price.
-<span class="nc" id="L194">                budget.record(1, 0L, 0L);</span>
-<span class="nc" id="L195">                throw new ChatException(ChatException.Kind.UNREADABLE,</span>
-<span class="nc" id="L196">                        &quot;cannot read the provider response: &quot; + e.getMessage(), e);</span>
-<span class="fc" id="L197">            } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests e) {</span>
-<span class="fc" id="L198">                last = e;</span>
-<span class="fc" id="L199">            } catch (org.springframework.web.client.HttpClientErrorException e) {</span>
-<span class="fc" id="L200">                throw new ChatException(ChatException.Kind.REJECTED, &quot;chat request rejected: %s %s&quot;</span>
-<span class="fc" id="L201">                        .formatted(e.getStatusCode(), firstLine(e.getResponseBodyAsString())), e);</span>
-<span class="fc" id="L202">            } catch (RestClientException e) {</span>
-<span class="fc bfc" id="L203" title="All 2 branches covered.">                if (isUnreadableResponse(e)) {</span>
-<span class="fc" id="L204">                    budget.record(1, 0L, 0L);</span>
-<span class="fc" id="L205">                    throw new ChatException(ChatException.Kind.UNREADABLE,</span>
-<span class="fc" id="L206">                        &quot;cannot read the provider response: &quot; + e.getMessage(), e);</span>
+<span class="nc" id="L195">                budget.record(1, 0L, 0L);</span>
+<span class="nc" id="L196">                throw new ChatException(ChatException.Kind.UNREADABLE,</span>
+<span class="nc" id="L197">                        &quot;cannot read the provider response: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L198">            } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests e) {</span>
+<span class="fc" id="L199">                last = e;</span>
+<span class="fc" id="L200">            } catch (org.springframework.web.client.HttpClientErrorException e) {</span>
+<span class="fc" id="L201">                throw new ChatException(ChatException.Kind.REJECTED, &quot;chat request rejected: %s %s&quot;</span>
+<span class="fc" id="L202">                        .formatted(e.getStatusCode(), ProviderResponses.firstLine(e.getResponseBodyAsString())), e);</span>
+<span class="fc" id="L203">            } catch (RestClientException e) {</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                if (ProviderResponses.isUnreadable(e)) {</span>
+<span class="fc" id="L205">                    budget.record(1, 0L, 0L);</span>
+<span class="fc" id="L206">                    throw new ChatException(ChatException.Kind.UNREADABLE,</span>
+<span class="fc" id="L207">                        &quot;cannot read the provider response: &quot; + e.getMessage(), e);</span>
                 }
                 // No response arrived — connect refused, read timeout, connection reset. Nothing
                 // was served, so nothing is counted, and another attempt is worth making.
-<span class="fc" id="L210">                last = e;</span>
-<span class="fc" id="L211">            }</span>
+<span class="fc" id="L211">                last = e;</span>
+<span class="fc" id="L212">            }</span>
         }
-<span class="fc" id="L213">        throw new ChatException(ChatException.Kind.TRANSPORT, &quot;chat provider unavailable after %d attempts: %s&quot;</span>
-<span class="fc bfc" id="L214" title="All 2 branches covered.">                .formatted(properties.maxRetries() + 1, last == null ? &quot;unknown&quot; : last.getMessage()), last);</span>
-    }
-
-    /**
-     * Whether a {@link RestClientException} means &quot;the answer arrived and could not be read&quot;.
-     *
-     * &lt;p&gt;&lt;b&gt;Why this is not simply a {@code catch} of the conversion exception.&lt;/b&gt; It was, and the
-     * branch never ran. Spring's {@code RestClient} wraps a failure to read the body in a plain
-     * {@code RestClientException} — &quot;Error while extracting response for type […]&quot; — so an
-     * unreadable 200 landed in the transient catch beside a connection reset: retried, buying the
-     * same unreadable answer again, and never counted. On the chat path a person is waiting, so the
-     * second purchase also costs them the wait.
-     *
-     * &lt;p&gt;&lt;b&gt;Measured, not read off documentation&lt;/b&gt; (2026-08-21, against a stubbed provider): a
-     * body that is not JSON and JSON of the wrong shape both arrive with an
-     * {@code HttpMessageNotReadableException} cause; a body that is not JSON at all, such as an
-     * HTML gateway page, arrives as {@code UnknownContentTypeException}. Matched by TYPE rather
-     * than by message text, so a reworded Spring message cannot silently turn this back off.
-     */
-    private static boolean isUnreadableResponse(RestClientException e) {
-<span class="fc bfc" id="L234" title="All 2 branches covered.">        return e instanceof org.springframework.web.client.UnknownContentTypeException</span>
-<span class="fc bfc" id="L235" title="All 2 branches covered.">                || e.getCause() instanceof org.springframework.http.converter.HttpMessageConversionException;</span>
+<span class="fc" id="L214">        throw new ChatException(ChatException.Kind.TRANSPORT, &quot;chat provider unavailable after %d attempts: %s&quot;</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">                .formatted(properties.maxRetries() + 1, last == null ? &quot;unknown&quot; : last.getMessage()), last);</span>
     }
 
     private void recordUsage(ChatResponse response) {
-<span class="fc" id="L239">        budget.record(1,</span>
-<span class="fc bfc" id="L240" title="All 2 branches covered.">                response == null ? 0L : response.promptTokens(),</span>
-<span class="fc bfc" id="L241" title="All 2 branches covered.">                response == null ? 0L : response.completionTokens());</span>
-<span class="fc" id="L242">    }</span>
+<span class="fc" id="L219">        budget.record(1,</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">                response == null ? 0L : response.promptTokens(),</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">                response == null ? 0L : response.completionTokens());</span>
+<span class="fc" id="L222">    }</span>
 
     /**
      * The provider's response, typed rather than navigated as a tree — see the class javadoc for
@@ -247,41 +227,41 @@ class IonosChatClient implements ChatClient {
      * Jackson generations, so {@code @JsonIgnoreProperties} binds under either.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-<span class="fc" id="L250">    record ChatResponse(List&lt;Choice&gt; choices, Usage usage) {</span>
+<span class="fc" id="L230">    record ChatResponse(List&lt;Choice&gt; choices, Usage usage) {</span>
 
         /** Provider field {@code choices[]}: {@code finish_reason} is what tells a cap hit (&quot;length&quot;) from a real answer (&quot;stop&quot;). */
         @JsonIgnoreProperties(ignoreUnknown = true)
-<span class="fc" id="L254">        record Choice(Message message, String finish_reason) {</span>
+<span class="fc" id="L234">        record Choice(Message message, String finish_reason) {</span>
         }
 
         /** Provider field {@code choices[].message}: {@code content} is the JSON answer body this client parses. */
         @JsonIgnoreProperties(ignoreUnknown = true)
-<span class="fc" id="L259">        record Message(String content) {</span>
+<span class="fc" id="L239">        record Message(String content) {</span>
         }
 
         /** Provider field {@code usage}: feeds {@link ChatBudget#logUsage} and the truncation WARN's token counts. */
         @JsonIgnoreProperties(ignoreUnknown = true)
-<span class="fc" id="L264">        record Usage(Long prompt_tokens, Long completion_tokens) {</span>
+<span class="fc" id="L244">        record Usage(Long prompt_tokens, Long completion_tokens) {</span>
         }
 
         String content() {
-<span class="fc bfc" id="L268" title="All 6 branches covered.">            if (choices == null || choices.isEmpty() || choices.get(0).message() == null) {</span>
-<span class="fc" id="L269">                return null;</span>
+<span class="fc bfc" id="L248" title="All 6 branches covered.">            if (choices == null || choices.isEmpty() || choices.get(0).message() == null) {</span>
+<span class="fc" id="L249">                return null;</span>
             }
-<span class="fc" id="L271">            return choices.get(0).message().content();</span>
+<span class="fc" id="L251">            return choices.get(0).message().content();</span>
         }
 
         String finishReason() {
-<span class="fc bfc" id="L275" title="All 4 branches covered.">            return choices == null || choices.isEmpty() ? &quot;none&quot; : choices.get(0).finish_reason();</span>
+<span class="fc bfc" id="L255" title="All 4 branches covered.">            return choices == null || choices.isEmpty() ? &quot;none&quot; : choices.get(0).finish_reason();</span>
         }
 
         /** Absent usage counts as zero: it costs a metric, not an answer. */
         long promptTokens() {
-<span class="fc bfc" id="L280" title="All 4 branches covered.">            return usage == null || usage.prompt_tokens() == null ? 0L : usage.prompt_tokens();</span>
+<span class="fc bfc" id="L260" title="All 4 branches covered.">            return usage == null || usage.prompt_tokens() == null ? 0L : usage.prompt_tokens();</span>
         }
 
         long completionTokens() {
-<span class="fc bfc" id="L284" title="All 4 branches covered.">            return usage == null || usage.completion_tokens() == null ? 0L : usage.completion_tokens();</span>
+<span class="fc bfc" id="L264" title="All 4 branches covered.">            return usage == null || usage.completion_tokens() == null ? 0L : usage.completion_tokens();</span>
         }
     }
 
@@ -300,36 +280,20 @@ class IonosChatClient implements ChatClient {
         // message-formatting helper and formatting helpers must not throw while an exception
         // message is being built; a NullPointerException here would replace a useful diagnosis
         // with a useless one. The uncovered branch is that ordering working.
-<span class="pc bpc" id="L303" title="2 of 4 branches missed.">        if (content == null || content.isBlank()) {</span>
-<span class="nc" id="L304">            return &quot;(empty)&quot;;</span>
+<span class="pc bpc" id="L283" title="2 of 4 branches missed.">        if (content == null || content.isBlank()) {</span>
+<span class="nc" id="L284">            return &quot;(empty)&quot;;</span>
         }
-<span class="fc" id="L306">        String collapsed = content.replaceAll(&quot;\\s+&quot;, &quot; &quot;).strip();</span>
-<span class="fc bfc" id="L307" title="All 2 branches covered.">        return collapsed.length() &lt;= 200 ? collapsed : collapsed.substring(0, 200) + &quot;…&quot;;</span>
-    }
-
-    private static String firstLine(String body) {
-        // COVERAGE WAIVER (2026-08-22, register in docs/standards-waivers.md; raised as F3 in
-        // #81). The null side never runs: the only argument ever passed is
-        // getResponseBodyAsString(), which builds a String over a byte array that defaults to
-        // empty, so it returns &quot;&quot; and never null. The blank side IS covered, by the empty-body
-        // rejection test. Keeping the null check costs nothing and keeps this helper safe to call
-        // from anywhere while an exception message is being assembled.
-<span class="pc bpc" id="L317" title="1 of 4 branches missed.">        if (body == null || body.isBlank()) {</span>
-<span class="fc" id="L318">            return &quot;(no body)&quot;;</span>
-        }
-<span class="fc" id="L320">        String trimmed = body.strip();</span>
-<span class="fc" id="L321">        int newline = trimmed.indexOf('\n');</span>
-<span class="fc bfc" id="L322" title="All 2 branches covered.">        String line = newline &lt; 0 ? trimmed : trimmed.substring(0, newline);</span>
-<span class="fc bfc" id="L323" title="All 2 branches covered.">        return line.length() &gt; 300 ? line.substring(0, 300) + &quot;…&quot; : line;</span>
+<span class="fc" id="L286">        String collapsed = content.replaceAll(&quot;\\s+&quot;, &quot; &quot;).strip();</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        return collapsed.length() &lt;= 200 ? collapsed : collapsed.substring(0, 200) + &quot;…&quot;;</span>
     }
 
     private static void sleep(Duration duration) {
         try {
-<span class="fc" id="L328">            Thread.sleep(duration.toMillis());</span>
-<span class="nc" id="L329">        } catch (InterruptedException e) {</span>
-<span class="nc" id="L330">            Thread.currentThread().interrupt();</span>
-<span class="nc" id="L331">            throw new ChatException(ChatException.Kind.TRANSPORT, &quot;interrupted while backing off&quot;, e);</span>
-<span class="fc" id="L332">        }</span>
-<span class="fc" id="L333">    }</span>
+<span class="fc" id="L292">            Thread.sleep(duration.toMillis());</span>
+<span class="nc" id="L293">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L294">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L295">            throw new ChatException(ChatException.Kind.TRANSPORT, &quot;interrupted while backing off&quot;, e);</span>
+<span class="fc" id="L296">        }</span>
+<span class="fc" id="L297">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

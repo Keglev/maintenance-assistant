@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProviderResponses.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">maintenance-assistant</a> &gt; <a href="index.source.html" class="el_package">com.keglevich.maintenanceassistant.provider</a> &gt; <span class="el_source">ProviderResponses.java</span></div><h1>ProviderResponses.java</h1><pre class="source lang-java linenums">package com.keglevich.maintenanceassistant.provider;
+
+import org.springframework.http.converter.HttpMessageConversionException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.UnknownContentTypeException;
+
+/**
+ * How the embedding and chat clients read a failed provider call: whether an answer arrived but
+ * could not be read, and what part of an error body goes into a failure message.
+ *
+ * &lt;p&gt;Both clients use the same OpenAI-compatible HTTP API through Spring's {@code RestClient}, so
+ * the reading is the same; how each client retries, counts and reports a failure stays with the
+ * client.
+ */
+public final class ProviderResponses {
+
+    private static final int MAX_LINE = 300;
+
+    private ProviderResponses() {
+    }
+
+    /**
+     * Whether the provider answered but the body could not be read. Such a call was served and paid
+     * for, so the caller counts it and does not retry it; only a call with no answer at all (connect
+     * refused, read timeout, reset) is worth another attempt.
+     *
+     * &lt;p&gt;Needed because Spring's {@code RestClient} wraps a failure to read the body in a plain
+     * {@code RestClientException} (&quot;Error while extracting response for type ...&quot;), which otherwise
+     * lands beside a connection reset. Measured on 2026-08-21 against a stubbed provider: a body that
+     * is not JSON and JSON of the wrong shape both arrive with an {@code HttpMessageNotReadableException}
+     * cause; a body that is not JSON at all, such as an HTML gateway page, arrives as
+     * {@code UnknownContentTypeException}. Matched by type, not by message text, so a reworded Spring
+     * message cannot turn this off. {@code HttpMessageNotReadableException} is an
+     * {@code HttpMessageConversionException}, which is why the cause check is the narrow one.
+     */
+    public static boolean isUnreadable(RestClientException e) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        return e instanceof UnknownContentTypeException</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">                || e.getCause() instanceof HttpMessageConversionException;</span>
+    }
+
+    /**
+     * The first line of an error body, at most 300 characters, for a failure message and the log.
+     * Never throws: it runs while an exception message or a failure_reason is being built, the worst
+     * place to fail.
+     *
+     * @return {@code (no body)} for a null or blank body
+     */
+    public static String firstLine(String body) {
+<span class="fc bfc" id="L49" title="All 4 branches covered.">        if (body == null || body.isBlank()) {</span>
+<span class="fc" id="L50">            return &quot;(no body)&quot;;</span>
+        }
+<span class="fc" id="L52">        String trimmed = body.strip();</span>
+<span class="fc" id="L53">        int newline = trimmed.indexOf('\n');</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        String line = newline &lt; 0 ? trimmed : trimmed.substring(0, newline);</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        return line.length() &gt; MAX_LINE ? line.substring(0, MAX_LINE) + &quot;…&quot; : line;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

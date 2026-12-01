@@ -19,7 +19,6 @@ the comment alone is the thing this register exists to stop.
 | 1 | `ProtocolChunker.splitOversized` (U1) | 1 branch | 2026-08-22 | Carlos |
 | 2 | `ProtocolChunker.lastSentenceEnd`, `i + 1 < text.length()` (U2) | 1 branch | 2026-08-22 | Carlos |
 | 3 | `IonosChatClient.preview`, null/blank guard (#81 F2) | 2 branches | 2026-08-22 | Carlos |
-| 4 | `IonosChatClient.firstLine` and `IonosEmbeddingClient.firstLine`, the `body == null` side (#81 F3) | 1 branch each, 2 total | 2026-08-22 | Carlos |
 
 **1. ProtocolChunker.splitOversized.** The loop's false exit is unreachable — every iteration leaves
 `from` strictly inside the section, so the only way out is the break. Reaching it would need an
@@ -38,12 +37,6 @@ branch that calls preview, and that ordering is deliberate: an empty answer from
 is a configuration diagnosis (ADR-002 caveat 3) and must not be reported as a truncation. The guard
 stays because a formatting helper must not throw while an exception message is being built. The
 uncovered branch is that ordering working.
-
-**4. firstLine, `body == null`.** The only argument ever passed is `getResponseBodyAsString()`,
-which builds a String over a byte array that defaults to empty: it returns "" and never null. The
-BLANK side is covered, by the empty-body rejection tests (#80, #81) — so the guard is half exercised
-and half unreachable, and the unreachable half is a null-safety check on a helper that runs while a
-failure_reason is being assembled.
 
 ## Coverage waivers (whole class, 0%)
 

@@ -1,6 +1,7 @@
 package com.keglevich.maintenanceassistant.query;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.keglevich.maintenanceassistant.provider.ProviderResponses;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -198,9 +199,9 @@ class IonosChatClient implements ChatClient {
                 last = e;
             } catch (org.springframework.web.client.HttpClientErrorException e) {
                 throw new ChatException(ChatException.Kind.REJECTED, "chat request rejected: %s %s"
-                        .formatted(e.getStatusCode(), firstLine(e.getResponseBodyAsString())), e);
+                        .formatted(e.getStatusCode(), ProviderResponses.firstLine(e.getResponseBodyAsString())), e);
             } catch (RestClientException e) {
-                if (isUnreadableResponse(e)) {
+                if (ProviderResponses.isUnreadable(e)) {
                     budget.record(1, 0L, 0L);
                     throw new ChatException(ChatException.Kind.UNREADABLE,
                         "cannot read the provider response: " + e.getMessage(), e);
@@ -212,27 +213,6 @@ class IonosChatClient implements ChatClient {
         }
         throw new ChatException(ChatException.Kind.TRANSPORT, "chat provider unavailable after %d attempts: %s"
                 .formatted(properties.maxRetries() + 1, last == null ? "unknown" : last.getMessage()), last);
-    }
-
-    /**
-     * Whether a {@link RestClientException} means "the answer arrived and could not be read".
-     *
-     * <p><b>Why this is not simply a {@code catch} of the conversion exception.</b> It was, and the
-     * branch never ran. Spring's {@code RestClient} wraps a failure to read the body in a plain
-     * {@code RestClientException} — "Error while extracting response for type […]" — so an
-     * unreadable 200 landed in the transient catch beside a connection reset: retried, buying the
-     * same unreadable answer again, and never counted. On the chat path a person is waiting, so the
-     * second purchase also costs them the wait.
-     *
-     * <p><b>Measured, not read off documentation</b> (2026-08-21, against a stubbed provider): a
-     * body that is not JSON and JSON of the wrong shape both arrive with an
-     * {@code HttpMessageNotReadableException} cause; a body that is not JSON at all, such as an
-     * HTML gateway page, arrives as {@code UnknownContentTypeException}. Matched by TYPE rather
-     * than by message text, so a reworded Spring message cannot silently turn this back off.
-     */
-    private static boolean isUnreadableResponse(RestClientException e) {
-        return e instanceof org.springframework.web.client.UnknownContentTypeException
-                || e.getCause() instanceof org.springframework.http.converter.HttpMessageConversionException;
     }
 
     private void recordUsage(ChatResponse response) {
@@ -305,22 +285,6 @@ class IonosChatClient implements ChatClient {
         }
         String collapsed = content.replaceAll("\\s+", " ").strip();
         return collapsed.length() <= 200 ? collapsed : collapsed.substring(0, 200) + "…";
-    }
-
-    private static String firstLine(String body) {
-        // COVERAGE WAIVER (2026-08-22, register in docs/standards-waivers.md; raised as F3 in
-        // #81). The null side never runs: the only argument ever passed is
-        // getResponseBodyAsString(), which builds a String over a byte array that defaults to
-        // empty, so it returns "" and never null. The blank side IS covered, by the empty-body
-        // rejection test. Keeping the null check costs nothing and keeps this helper safe to call
-        // from anywhere while an exception message is being assembled.
-        if (body == null || body.isBlank()) {
-            return "(no body)";
-        }
-        String trimmed = body.strip();
-        int newline = trimmed.indexOf('\n');
-        String line = newline < 0 ? trimmed : trimmed.substring(0, newline);
-        return line.length() > 300 ? line.substring(0, 300) + "…" : line;
     }
 
     private static void sleep(Duration duration) {

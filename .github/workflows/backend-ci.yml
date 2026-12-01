@@ -36,7 +36,8 @@ on:
     # whether this FAMILY is touched, and the aggregator passes a family the
     # change never touched. The partition lives in claimant-gate.sh — backend is
     # the catch-all, so README.md, ops/**, .github/** and anything in no
-    # other family is gated here rather than stranded.
+    # other family is gated here rather than stranded; the CI-only workflows and
+    # scripts it lists (is_ci_only) belong to no family.
   push:
     branches: [main]
     # Unlike the pull_request trigger above, this list is NOT a partition. A push

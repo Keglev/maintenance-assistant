@@ -190,7 +190,14 @@
         <li>The partition lives in claimant-gate.sh alone: no path
         belongs to two families, and <strong>backend is the
         catch-all</strong>, so a new path is gated by default rather
-        than stranded.</li>
+        than stranded. One exception: the workflows and scripts that
+        only scheduled, manual or release runs use
+        (<code>is_ci_only</code>: the watch jobs, the live provider run,
+        release, Dependabot’s configuration and their two scripts)
+        belong to no family, because no claimant builds or tests them. A
+        file joins that list only when no claimant reads it; the
+        e2e-stack action, deploy-tier.yml and its callers and the gate
+        itself stay in the backend family.</li>
         <li><strong>The aggregator</strong> is each claimant’s last job,
         carries the required check name, and runs under
         <code>if: always()</code>, because a skipped job reports success

@@ -46,7 +46,7 @@ class OpenApiSpecIT {
         .getResponse()
         .getContentAsString();
 
-    assertThat(spec).contains("\"openapi\"").contains("/api/health").contains("/api/hello");
+    assertThat(spec).contains("\"openapi\"").contains("/api/health").contains("/api/query");
 
     // The two links out of Swagger UI live in the description because springdoc has no property
     // for a topbar link. They are the reader's only way back to the application and to the

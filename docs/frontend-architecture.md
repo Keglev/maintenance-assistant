@@ -14,7 +14,7 @@ not pay for the code the home page needs:
 | Route | Purpose |
 |---|---|
 | `/login` | Triggers the redirect to Keycloak. Explicit click rather than automatic redirect, because an automatic one turns a transient Keycloak error into a loop the user cannot escape. |
-| `/home` | Behind the auth guard. Shows the username and realm roles the token carries, and calls `/api/hello` to prove the backend accepted the same token. |
+| `/home` | The redirect URI registered in the Keycloak realm. Sends the signed-in user on to the view for their role: `/moderation` for an admin, `/search` for everyone else. |
 
 State that outlives a component lives in signals on an injectable service; there is no store library
 and no `zone.js` change-detection dependency to reason about.

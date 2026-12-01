@@ -403,7 +403,7 @@ class RoleMatrixIT {
 
     /** Public by design — the filter chain permits them, so no role has anything to say about them. */
     private static final Set<String> PUBLIC_PATHS =
-            Set.of("/api/health", "/api/hello", "/error");
+            Set.of("/api/health", "/error");
 
     // -------------------------------------------------------------------------------------------
 

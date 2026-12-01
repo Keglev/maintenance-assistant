@@ -68,7 +68,7 @@ web ─── IngestionBacklogService ┘   (async, own pool)      │   └ Emb
 
 - **`query`** — Phase 3.
 - **`web`** — `SecurityConfig` (resource server, realm roles → `ROLE_*`), `HealthController`,
-  `HelloController`, `ProtocolUploadController` (Techniker and Schichtleiter since v1.2),
+  `ProtocolUploadController` (Techniker and Schichtleiter since v1.2),
   `IngestionAdminController` (admin), `OpenApiConfig`.
 - **`ModerationController`** — the trust chain's security surface, and the one place where the
   endpoint × role matrix is written down in full (class javadoc). The class rule is `ADMIN`; the

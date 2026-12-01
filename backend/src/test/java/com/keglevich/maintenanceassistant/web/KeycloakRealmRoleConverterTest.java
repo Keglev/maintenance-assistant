@@ -19,7 +19,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * not met with an error that says nothing about why.
  *
  * <p>A unit test with no Spring context, deliberately: the mapping is a pure function of the token
- * and the surrounding chain is covered by {@link HelloControllerIT}.
+ * and the surrounding chain is covered by {@link RoleMatrixIT}, which authenticates through the
+ * production converter bean.
  *
  * <p>OUT OF SCOPE: which authority may reach which endpoint ({@link RoleMatrixIT}).
  */

@@ -1,12 +1,7 @@
 package com.keglevich.maintenanceassistant.ingestion;
 
-import com.github.benmanes.caffeine.cache.Caffeine;
-import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.Bucket;
+import com.keglevich.maintenanceassistant.ratelimit.PerUserBuckets;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * NFR-7, burst case: how often one person may upload.
@@ -25,22 +20,19 @@ import java.util.concurrent.ConcurrentMap;
  * <em>burst</em>; that one bounds the <em>total</em>. If this ever runs as more than one replica,
  * this is the class to move to Redis, and the daily counter already behaves correctly.
  *
- * <p>The bucket map is a Caffeine cache rather than a plain map so idle users are evicted; an
- * unbounded map keyed by a name anyone with a token can supply is a slow leak.
+ * <p>The buckets themselves, their greedy refill and their eviction are {@link PerUserBuckets}: a
+ * Schichtleiter filing a stack of protocols at the end of a shift waits seconds for the next one,
+ * not a minute for all of them.
  */
 @Component
 public class UploadRateLimiter {
 
     private final IngestionProperties properties;
-    private final ConcurrentMap<String, Bucket> buckets;
+    private final PerUserBuckets buckets;
 
     UploadRateLimiter(IngestionProperties properties) {
         this.properties = properties;
-        this.buckets = Caffeine.newBuilder()
-                .expireAfterAccess(Duration.ofMinutes(10))
-                .maximumSize(10_000)
-                .<String, Bucket>build()
-                .asMap();
+        this.buckets = new PerUserBuckets(properties.uploadsPerMinute());
     }
 
     /**
@@ -51,29 +43,12 @@ public class UploadRateLimiter {
      *                                          again in n seconds" reads as an outage
      */
     public void check(String username) {
-        Bucket bucket = buckets.computeIfAbsent(username, key -> newBucket());
-        var probe = bucket.tryConsumeAndReturnRemaining(1);
-        if (!probe.isConsumed()) {
-            long retryAfterSeconds = Math.max(1, probe.getNanosToWaitForRefill() / 1_000_000_000L);
+        long retryAfterSeconds = buckets.tryConsume(username);
+        if (retryAfterSeconds > 0) {
             throw new UploadRateLimitExceededException(retryAfterSeconds,
                     "Too many uploads in a short time (limit %d per minute). Try again in %d seconds."
                             .formatted(properties.uploadsPerMinute(), retryAfterSeconds));
         }
-    }
-
-    /**
-     * A greedy refill rather than one whole bucket per minute: tokens come back steadily, so a
-     * Schichtleiter filing a stack of protocols at the end of a shift waits seconds for the next one
-     * rather than up to a minute for all of them. Same ceiling, far better behaviour for a person
-     * doing exactly what the feature is for.
-     */
-    private Bucket newBucket() {
-        return Bucket.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(properties.uploadsPerMinute())
-                        .refillGreedy(properties.uploadsPerMinute(), Duration.ofMinutes(1))
-                        .build())
-                .build();
     }
 
     /** Thrown when a user is over their upload limit. Becomes a 429 with {@code Retry-After}. */

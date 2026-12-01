@@ -40,14 +40,20 @@ on:
   push:
     branches: [main]
     # Unlike the pull_request trigger above, this list is NOT a partition. A push
-    # run exists to produce artifacts and to trigger backend-deploy.yml, so it
-    # fires only when the backend actually changed. Widening it to a catch-all
-    # would publish a new backend image for a README typo.
+    # run exists to produce artifacts and to trigger backend-deploy.yml and the
+    # docs reports, so it fires only for what goes into the image or its tests:
+    # an allowlist, not backend/**, so an editor setting or an ignore file never
+    # redeploys. A new build input joins this list in the same change
+    # (standards-ci.md). This workflow itself stays, so a change to it is proven
+    # on main at once.
     paths:
-      - 'backend/**'
+      - 'backend/src/**'
+      - 'backend/pom.xml'
+      - 'backend/Dockerfile'
+      - 'backend/.mvn/**'
       - '.github/workflows/backend-ci.yml'
-      # No markdown file is built, tested or shipped, so a README edit must not
-      # publish and roll out a new image. Pull requests still run every check.
+      # No markdown file is built, tested or shipped. Pull requests still run
+      # every check.
       - '!**/*.md'
 
 permissions:

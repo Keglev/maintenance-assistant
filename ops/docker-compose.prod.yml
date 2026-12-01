@@ -79,6 +79,16 @@ services:
       - frontend
       - backend
       - keycloak
+    healthcheck:
+      # Caddy's admin API, which answers on localhost inside the container only (the documented
+      # `caddy reload` uses it too): up means the process runs with a loaded configuration. It
+      # does not probe the sites, so a backend outage never marks the edge unhealthy. The image
+      # ships curl.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   # ---------------------------------------------------------------------------
   # Angular client behind nginx. Environment-agnostic image: the deployment

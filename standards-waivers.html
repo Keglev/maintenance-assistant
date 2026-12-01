@@ -186,15 +186,6 @@
         <td>2026-08-22</td>
         <td>Carlos</td>
         </tr>
-        <tr class="even">
-        <td>4</td>
-        <td><code>IonosChatClient.firstLine</code> and
-        <code>IonosEmbeddingClient.firstLine</code>, the
-        <code>body == null</code> side (#81 F3)</td>
-        <td>1 branch each, 2 total</td>
-        <td>2026-08-22</td>
-        <td>Carlos</td>
-        </tr>
         </tbody>
         </table>
         <p><strong>1. ProtocolChunker.splitOversized.</strong> The
@@ -222,15 +213,6 @@
         reported as a truncation. The guard stays because a formatting
         helper must not throw while an exception message is being built.
         The uncovered branch is that ordering working.</p>
-        <p><strong>4. firstLine, <code>body == null</code>.</strong> The
-        only argument ever passed is
-        <code>getResponseBodyAsString()</code>, which builds a String
-        over a byte array that defaults to empty: it returns “” and
-        never null. The BLANK side is covered, by the empty-body
-        rejection tests (#80, #81) — so the guard is half exercised and
-        half unreachable, and the unreachable half is a null-safety
-        check on a helper that runs while a failure_reason is being
-        assembled.</p>
         <h2 id="coverage-waivers-whole-class-0">Coverage waivers (whole
         class, 0%)</h2>
         <table>

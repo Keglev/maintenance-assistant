@@ -120,7 +120,9 @@ class QueryControllerIT {
 
         mockMvc.perform(ask("techniker", "techniker"))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("today's answer limit")));
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("today's answer limit")))
+                // The budget counts stay in the log; the body names the limit, not its state.
+                .andExpect(jsonPath("$.detail").doesNotExist());
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder ask(

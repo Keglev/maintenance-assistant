@@ -163,9 +163,10 @@ frontend-architecture · maintenance-assistant Docs</title>
         </tr>
         <tr class="even">
         <td><code>/home</code></td>
-        <td>Behind the auth guard. Shows the username and realm roles
-        the token carries, and calls <code>/api/hello</code> to prove
-        the backend accepted the same token.</td>
+        <td>The redirect URI registered in the Keycloak realm. Sends the
+        signed-in user on to the view for their role:
+        <code>/moderation</code> for an admin, <code>/search</code> for
+        everyone else.</td>
         </tr>
         </tbody>
         </table>

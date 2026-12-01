@@ -36,9 +36,9 @@ name: catalogue-watch
 
 on:
   schedule:
-    # 06:17 UTC on the 1st. The odd minute is deliberate: GitHub's scheduler queues
-    # heavily on the hour, and this job has no reason to compete for that slot.
-    - cron: "17 6 1 * *"
+    # 06:17 UTC on the 5th. Off the 1st, where GitHub's scheduler delayed this run by
+    # hours and then dropped it; off the hour for the same reason.
+    - cron: "17 6 5 * *"
   workflow_dispatch:
 
 permissions:

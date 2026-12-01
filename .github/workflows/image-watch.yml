@@ -25,8 +25,9 @@ name: image-watch
 
 on:
   schedule:
-    # 06:43 UTC on the 1st, off the hour and apart from catalogue-watch.
-    - cron: "43 6 1 * *"
+    # 06:43 UTC on the 6th: off the month-start peak, off the hour, and a day apart
+    # from catalogue-watch.
+    - cron: "43 6 6 * *"
   workflow_dispatch:
 
 permissions:

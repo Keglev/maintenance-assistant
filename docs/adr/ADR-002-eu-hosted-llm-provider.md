@@ -537,3 +537,12 @@ IONOS closed ticket 208027322 on 2026-11-19 after the owner reported the passing
 internally. The record therefore has a fixed behaviour without a known cause: should the HTTP 500
 on `reasoning_effort` with a strict `json_schema` return, the measurement of 2026-08-26 (section 3)
 and the re-test of 2026-11-18 are the evidence to send with a new ticket.
+
+### Note, 2026-12-01 — the catalogue watch moves to the 5th
+
+Section 5 schedules `catalogue-watch.yml` for 06:17 UTC on the 1st. The run of 2026-12-01 never
+started: the workflow was active, its cron line valid, and GitHub reported no incident that day.
+GitHub documents that scheduled runs are delayed under high load and may be dropped, and the first
+of the month is such a peak; the runs of 2026-10-01 and 2026-11-01 had already started about seven
+hours late. The owner ruled on 2026-12-01 to move the watch off the 1st: it now runs at 06:17 UTC on
+the 5th, and on demand as before. What it checks and when it fails are unchanged.

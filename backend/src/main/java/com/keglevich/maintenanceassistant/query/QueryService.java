@@ -112,7 +112,7 @@ public class QueryService {
             log.warn("Chat call refused before it was made: the chat client is not configured "
                     + "(no api-key resolved); retrieval works, answering does not");
             throw new ProviderUnavailableException(
-                    "the answer service is not configured (no LLM_API_KEY); retrieval works, answering does not");
+                    "the answer service is not configured; retrieval works, answering does not");
         }
         if (!retriever.machineExists(machineId)) {
             throw new InvalidQueryException("unknown machine: " + machineId);
@@ -123,6 +123,8 @@ public class QueryService {
         try {
             budget.checkHeadroom(2);
         } catch (ChatBudget.BudgetExhaustedException e) {
+            // The counts are for the operator; the 503 body carries only the fixed sentence.
+            log.warn("Question refused: {}", e.getMessage());
             throw new BudgetExhaustedException(e.getMessage());
         }
 
@@ -163,7 +165,9 @@ public class QueryService {
             // is the LAST argument, which is how slf4j knows to log the cause chain rather than
             // formatting it into the message.
             log.warn("Chat call failed: kind={} {}", e.kind(), e.getMessage(), e);
-            throw new ProviderUnavailableException("the answer service is temporarily unavailable: " + e.getMessage());
+            // The provider's status, body and endpoint stay in the log line above; the caller gets
+            // a fixed sentence, because the message is returned as the 503 body.
+            throw new ProviderUnavailableException("the answer service is temporarily unavailable");
         }
 
         cache.put(question, machineId, role, approvedOnly, answer);
@@ -318,7 +322,7 @@ public class QueryService {
             batch = embeddingClient.embed(List.of(question));
         } catch (EmbeddingClient.EmbeddingException e) {
             log.warn("Question embedding failed: {}", e.getMessage(), e);
-            throw new ProviderUnavailableException("the search service is temporarily unavailable: " + e.getMessage());
+            throw new ProviderUnavailableException("the search service is temporarily unavailable");
         }
         if (batch.vectors().size() != 1) {
             // Also silent until now, and the count is the whole diagnosis: a batch of one that

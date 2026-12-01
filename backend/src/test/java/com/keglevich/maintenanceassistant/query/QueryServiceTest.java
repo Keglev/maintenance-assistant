@@ -423,7 +423,8 @@ class QueryServiceTest {
 
             assertThatThrownBy(() -> ask(QueryRole.TECHNIKER))
                     .isInstanceOf(QueryService.ProviderUnavailableException.class)
-                    .hasMessageContaining("temporarily unavailable");
+                    // Exact: the message becomes the 503 body, so no provider text may ride on it.
+                    .hasMessage("the answer service is temporarily unavailable");
             // Exactly two: the degradation is one step, not a loop. A third call here would be a
             // provider being asked to fail a third time at the user's expense.
             assertThat(chat.calls()).isEqualTo(2);

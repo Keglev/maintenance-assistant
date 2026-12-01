@@ -161,12 +161,11 @@ class QueryController {
      */
     @ExceptionHandler(QueryService.BudgetExhaustedException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
-    Map<String, String> onBudgetExhausted(QueryService.BudgetExhaustedException e) {
+    Map<String, String> onBudgetExhausted(QueryService.BudgetExhaustedException ignored) {
         return Map.of(
                 "reason", "BUDGET_EXHAUSTED",
                 "error", "The assistant has reached today's answer limit. Retrieval and upload still "
-                        + "work; answering resumes tomorrow.",
-                "detail", e.getMessage());
+                        + "work; answering resumes tomorrow.");
     }
 
     @ExceptionHandler(QueryService.ProviderUnavailableException.class)

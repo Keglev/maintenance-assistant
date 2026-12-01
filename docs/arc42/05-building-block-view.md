@@ -25,6 +25,7 @@ One Spring Boot application, split internally into three packages per
 | Module | Responsibility | State |
 |---|---|---|
 | **`ingestion`** | Everything that turns a submitted protocol into searchable content | Implemented (Phase 2) |
+| **`provider`** | How the embedding and chat clients read a failed provider call | Implemented |
 | **`query`** | Question → retrieval → grounded or ungrounded answer | Phase 3 |
 | **`web`** | HTTP surface, authentication, role checks | Implemented |
 | **`ratelimit`** | Per-caller token buckets behind the upload and query rate limits (NFR-7) | Implemented |

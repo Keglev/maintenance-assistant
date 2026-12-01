@@ -7,7 +7,8 @@ name: docs
 # Usage: two independent triggers. a) A push to main under docs/** (or this
 # file): renders the diagrams, builds the site with Pandoc and publishes it at
 # the root. b) frontend-ci or backend-ci succeeded on a push to main: publishes
-# that tier's coverage and API documentation into its subfolder.
+# that tier's coverage and API documentation into its subfolder, but only when
+# the tier's src changed since the published commit (report-relevant.sh).
 #
 # Produces: the gh-pages branch, one commit per area that changed, each area
 # recording its commit in published-commit.txt.
@@ -180,15 +181,39 @@ jobs:
   # ---------------------------------------------------------------------------
   # b) Coverage and API documentation from a successful CI run
   # ---------------------------------------------------------------------------
-  reports:
-    name: publish ${{ github.event.workflow_run.name }} reports
-    # Only reports of a CI run on a push to main of this repository are published;
-    # the branches filter matches a branch NAME, which a fork can share.
+  # Decides which tier's reports this run concerns and whether its source or
+  # tests changed since the commit gh-pages records (report-relevant.sh). A
+  # workflow_run trigger cannot filter by paths, so this is where a version bump
+  # or a dependency update stops short of rebuilding the reports.
+  changes:
+    # Only a CI run on a push to main of this repository counts; the branches
+    # filter matches a branch NAME, which a fork can share.
     if: >-
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.gate.outputs.name }}
+      relevant: ${{ steps.gate.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # The event values reach the script through env, never as expressions inside it.
+      - name: Compare the tier's source with the published commit
+        id: gate
+        env:
+          SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/scripts/docs/report-relevant.sh "$SOURCE_WORKFLOW" "$SHA"
+
+  reports:
+    name: publish ${{ github.event.workflow_run.name }} reports
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -199,34 +224,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The event value reaches the script through env, never as an expression inside it.
-      - name: Identify the source project
-        id: project
-        env:
-          SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
-        run: |
-          case "$SOURCE_WORKFLOW" in
-            frontend-ci) echo "name=frontend" >> "$GITHUB_OUTPUT" ;;
-            backend-ci)  echo "name=backend"  >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unexpected workflow: $SOURCE_WORKFLOW" >&2; exit 1 ;;
-          esac
-
       # Artifacts live on the CI run, not on this one, so the run id is explicit.
       # CI uploads them only from main, so pull requests can never publish.
       # The paths match what build-openapi-docs.sh looks for.
       - name: Download coverage
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ steps.project.outputs.name }}-coverage
-          path: target/reports/${{ steps.project.outputs.name }}-coverage
+          name: ${{ needs.changes.outputs.name }}-coverage
+          path: target/reports/${{ needs.changes.outputs.name }}-coverage
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download API documentation
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ steps.project.outputs.name }}-api-docs
-          path: target/reports/${{ steps.project.outputs.name }}-api-docs
+          name: ${{ needs.changes.outputs.name }}-api-docs
+          path: target/reports/${{ needs.changes.outputs.name }}-api-docs
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -239,7 +252,7 @@ jobs:
       # injection and the staging, which copy these directories as they stand.
       - name: Normalise the reports
         env:
-          NAME: ${{ steps.project.outputs.name }}
+          NAME: ${{ needs.changes.outputs.name }}
         run: |
           node .github/scripts/docs/normalize-reports.mjs \
             "target/reports/$NAME-coverage" "target/reports/$NAME-api-docs"
@@ -248,7 +261,7 @@ jobs:
       # reviewer reads. Redocly renders it through the same script the site build
       # calls, so the published page cannot drift from a local build.
       - name: Render the OpenAPI reference
-        if: steps.project.outputs.name == 'backend'
+        if: needs.changes.outputs.name == 'backend'
         run: bash .github/scripts/docs/build-openapi-docs.sh .
 
       # Every published surface carries the same way back to the documentation
@@ -258,24 +271,22 @@ jobs:
       # anchor from the same script, one step above.
       #
       # AFTER the download and BEFORE the staging step, because that step copies
-      # these directories exactly as they stand.
-      - name: Inject the back-to-docs anchor into the coverage report
+      # these directories exactly as they stand. The Compodoc reference is frontend only.
+      - name: Inject the back-to-docs anchor into the coverage and Compodoc pages
+        env:
+          NAME: ${{ needs.changes.outputs.name }}
         run: |
-          bash .github/scripts/docs/inject-back-to-docs.sh \
-            "target/reports/${{ steps.project.outputs.name }}-coverage/index.html"
-
-      - name: Inject the back-to-docs anchor into the Compodoc reference
-        if: steps.project.outputs.name == 'frontend'
-        run: |
-          bash .github/scripts/docs/inject-back-to-docs.sh \
-            target/reports/frontend-api-docs/index.html
+          bash .github/scripts/docs/inject-back-to-docs.sh "target/reports/$NAME-coverage/index.html"
+          if [ "$NAME" = "frontend" ]; then
+            bash .github/scripts/docs/inject-back-to-docs.sh target/reports/frontend-api-docs/index.html
+          fi
 
       # ONE SUBTREE, ASSEMBLED WHOLE, so one publish can replace it. Backend takes
       # the Redocly page the step above rendered; frontend takes the Compodoc tree
       # its artifact already contains. Both take their coverage from the artifact.
       - name: Stage the report subtree
         env:
-          NAME: ${{ steps.project.outputs.name }}
+          NAME: ${{ needs.changes.outputs.name }}
         run: |
           set -euo pipefail
           mkdir -p "target/publish/$NAME"
@@ -292,7 +303,7 @@ jobs:
       - name: Skip an out-of-order or unchanged publish
         id: guard
         env:
-          NAME: ${{ steps.project.outputs.name }}
+          NAME: ${{ needs.changes.outputs.name }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           bash .github/scripts/docs/publish-guard.sh "$NAME/published-commit.txt" "$SHA" \
@@ -303,12 +314,12 @@ jobs:
       # the README quotation in the header. A page that stops being generated is
       # now removed rather than kept forever: the first run of this deletes two
       # JaCoCo pages for a class that no longer exists.
-      - name: Publish ${{ steps.project.outputs.name }} reports to gh-pages
+      - name: Publish ${{ needs.changes.outputs.name }} reports to gh-pages
         if: steps.guard.outputs.publish == 'true'
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: target/publish/${{ steps.project.outputs.name }}
+          publish_dir: target/publish/${{ needs.changes.outputs.name }}
           publish_branch: gh-pages
-          destination_dir: ${{ steps.project.outputs.name }}
-          commit_message: 'docs: publish ${{ steps.project.outputs.name }} coverage and API reference'
+          destination_dir: ${{ needs.changes.outputs.name }}
+          commit_message: 'docs: publish ${{ needs.changes.outputs.name }} coverage and API reference'

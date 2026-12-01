@@ -78,6 +78,12 @@ AMENDED 2026-11-13: the mechanism is **claimants**, not paired path lists.
   `github.event.workflow_run.head_repository.full_name == github.repository`. The `branches:`
   filter matches a branch NAME, which a fork can share; and the commit it acts on is
   `workflow_run.head_sha`, never `github.sha`.
+- **The tier reports on gh-pages are rebuilt only when the tier's source or tests changed.** A
+  `workflow_run` trigger cannot filter by paths, so docs.yml decides in a first job
+  (report-relevant.sh): it compares `backend/src` or `frontend/src` between the commit gh-pages
+  records for that tier and the CI commit, and the publish job runs only on a difference. Comparing
+  with the published commit means a source change whose own CI run failed is published by the next
+  green one.
 - **Checks must fail loudly.** A check that passes for the wrong reason (wrong directory,
   line-ending-blind comparison, a probe that never ran) is discarded, not read as green.
 - **Dependency groups admit only minor and patch; a major is one PR, one decision.** A batch is a

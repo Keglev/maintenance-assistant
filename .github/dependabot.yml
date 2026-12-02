@@ -128,6 +128,12 @@ updates:
       - dependency-name: typescript
         update-types:
           - 'version-update:semver-major'
+      # @types/node follows the Node runtime major (frontend/Dockerfile, every node-version
+      # in .github/); a newer major types APIs the runtime lacks. Both move in one change,
+      # and packageManager in package.json names the npm that runtime bundles.
+      - dependency-name: '@types/node'
+        update-types:
+          - 'version-update:semver-major'
     open-pull-requests-limit: 3
     commit-message:
       prefix: build(deps)
@@ -184,7 +190,7 @@ updates:
           - minor
           - patch
     ignore:
-      # Node 22 and Temurin 21 are the chosen LTS lines; leaving one is a decision.
+      # Node 26 and Temurin 21 are the chosen LTS lines; leaving one is a decision.
       - dependency-name: '*'
         update-types:
           - 'version-update:semver-major'

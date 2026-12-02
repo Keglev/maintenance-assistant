@@ -16,12 +16,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import static com.keglevich.maintenanceassistant.support.PgvectorContainers.pgvector;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -42,8 +42,7 @@ class HybridRetrievalIT {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
-            DockerImageName.parse("pgvector/pgvector:0.8.7-pg17").asCompatibleSubstituteFor("postgres"));
+    static final PostgreSQLContainer POSTGRES = pgvector();
 
     private static final String MACHINE = "PR-07";
 

@@ -45,7 +45,7 @@ fi
 is_docs() {
   case "$1" in
     docs/*) return 0 ;;
-    .github/workflows/docs.yml|.github/workflows/docs-pr-check.yml) return 0 ;;
+    .github/workflows/docs-site.yml|.github/workflows/docs-reports.yml|.github/workflows/docs-pr-check.yml) return 0 ;;
     .github/scripts/docs/*) return 0 ;;
   esac
   return 1

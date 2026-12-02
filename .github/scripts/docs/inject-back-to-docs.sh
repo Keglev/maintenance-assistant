@@ -8,7 +8,7 @@
 #
 # CI invokes it from two places, which is the whole reason it is a script and
 # not a line inside either of them:
-#   docs.yml (reports job)   — on the coverage and Compodoc trees, after the
+#   docs-reports.yml         — on the coverage and Compodoc trees, after the
 #                              artifact download and BEFORE the publish steps
 #   build-openapi-docs.sh    — on the Redocly page it has just rendered
 # and docs-pr-check.yml runs it twice against a throwaway fixture, because a
@@ -53,8 +53,8 @@ inject_one() {
   local COUNT
   COUNT="$(grep -c "id=\"$ANCHOR_ID\"" "$FILE" || true)"
 
-  # Idempotent by design: docs.yml publishes with keep_files, so a tree can be
-  # re-injected on a later run, and a second anchor would stack on the first.
+  # Idempotent by design: a second call on the same tree must not stack a second
+  # anchor on the first.
   if [ "$COUNT" -eq 0 ]; then
     # The leading & is sed's "whatever matched", i.e. the <body> tag itself, so
     # the anchor lands immediately AFTER it and the tag survives. The ampersand

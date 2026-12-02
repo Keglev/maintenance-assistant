@@ -4,7 +4,8 @@
 
 [![Backend CI](https://github.com/Keglev/maintenance-assistant/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/Keglev/maintenance-assistant/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/Keglev/maintenance-assistant/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/Keglev/maintenance-assistant/actions/workflows/frontend-ci.yml)
-[![Docs](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs.yml/badge.svg)](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs.yml)
+[![Docs site](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs-site.yml/badge.svg)](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs-site.yml)
+[![Docs reports](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs-reports.yml/badge.svg)](https://github.com/Keglev/maintenance-assistant/actions/workflows/docs-reports.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A plant's maintenance knowledge sits in PDFs, in folders and in the heads of experienced colleagues. At night no technician is on site, and a fault gets diagnosed from scratch although it was solved four weeks ago. The Maintenance Assistant answers questions in plain language — from the plant's own maintenance protocols, naming the protocol each answer came from, so the answer can be checked rather than believed.

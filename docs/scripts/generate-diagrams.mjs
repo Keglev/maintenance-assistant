@@ -23,7 +23,7 @@ const DOCS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK_ONLY = process.argv.includes('--check');
 // PIN — BUMP THIS DELIBERATELY, and diff the rendered SVGs when you do. This renderer
 // produces published pages, exactly like the pandoc pin in docs-pr-check.yml and
-// docs.yml, and a different mermaid-cli may render differently: the .mmd sources are
+// docs-site.yml, and a different mermaid-cli may render differently: the .mmd sources are
 // versioned and the SVGs are NOT, so an unpinned renderer could change every diagram on
 // the site without a single line of this repository changing. Unpinned until 2026-08-26
 // (Part 3, C17); 11.16.0 is the version that was resolving at the time, measured with

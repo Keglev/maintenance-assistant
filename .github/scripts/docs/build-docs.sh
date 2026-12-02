@@ -17,7 +17,7 @@
 # COPIES the report subtrees into the build output before publishing, and a report
 # publish is scoped by destination_dir. Nothing is "kept" — everything published is
 # something a run put there deliberately, which is what lets the site delete a page
-# that stopped being produced. The five invariants are in docs.yml's header (I1-I5).
+# that stopped being produced. The invariants are in the headers of docs-site.yml and docs-reports.yml (I1-I6).
 #
 # Prerequisites: pandoc, redocly CLI (optional — skipped when absent)
 # =============================================================================
@@ -153,7 +153,7 @@ write_nojekyll() {
 # without calling this script. So the copy — and the anchor injection below —
 # serve a LOCAL full build, whose whole purpose is to look like the deployed
 # site. The anchor is injected here for that reason and no other; in CI it is
-# injected in docs.yml's reports job, immediately before those publish steps.
+# injected in docs-reports.yml, immediately before those publish steps.
 copy_report() {
   local SRC="$PROJECT_DIR/target/reports/$1"
   local DEST="$OUTPUT_DIR/$2"

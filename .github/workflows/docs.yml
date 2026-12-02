@@ -88,7 +88,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 22
+          node-version: 26
 
       # From pandoc's own release and PINNED — the publishing half of the pair with
       # docs-pr-check.yml, and the reasoning lives there: a 2026-08-19 run stalled ~14 minutes in
@@ -245,7 +245,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 22
+          node-version: 26
 
       # Two runs over the same code must give the same tree, or every publish
       # rewrites dated pages and an unchanged report is never a no-op. Before the

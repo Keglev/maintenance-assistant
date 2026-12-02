@@ -4,6 +4,7 @@ import com.keglevich.maintenanceassistant.ingestion.ProtocolDocumentService.Prot
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentMatchers;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -61,7 +62,7 @@ class ProtocolDocumentServiceTest {
         JdbcClient.StatementSpec statement = mock(JdbcClient.StatementSpec.class);
         when(jdbc.sql(anyString())).thenReturn(statement);
         when(statement.param(anyString(), any())).thenReturn(statement);
-        when(statement.query(any(RowMapper.class))).thenAnswer(invocation -> {
+        when(statement.query(ArgumentMatchers.<RowMapper<Object>>any())).thenAnswer(invocation -> {
             RowMapper<?> mapper = invocation.getArgument(0);
             ResultSet rs = mock(ResultSet.class);
             when(rs.getString("title")).thenReturn(title);
@@ -69,7 +70,7 @@ class ProtocolDocumentServiceTest {
             when(rs.getString("language")).thenReturn("de");
             when(rs.getString("machine_no")).thenReturn(machineNo);
             Object mapped = mapper.mapRow(rs, 0);
-            JdbcClient.MappedQuerySpec<Object> query = mock(JdbcClient.MappedQuerySpec.class);
+            JdbcClient.MappedQuerySpec<Object> query = mock();
             when(query.optional()).thenReturn(Optional.ofNullable(mapped));
             return query;
         });

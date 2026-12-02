@@ -73,7 +73,7 @@ class ExampleQuestionsTest {
 
         JsonNode machines = examples().get("machines");
         Map<String, String> orphaned = new TreeMap<>();
-        machines.fields().forEachRemaining(machine ->
+        machines.properties().forEach(machine ->
                 List.of("de", "en").forEach(language ->
                         machine.getValue().get(language).forEach(example -> {
                             String source = example.get("source").asText();
@@ -96,7 +96,7 @@ class ExampleQuestionsTest {
         assertThat(machines).isNotNull();
         assertThat(machines.size()).as("machines with examples").isGreaterThanOrEqualTo(10);
 
-        machines.fields().forEachRemaining(machine -> List.of("de", "en").forEach(language -> {
+        machines.properties().forEach(machine -> List.of("de", "en").forEach(language -> {
             // Three is the floor because two chips read as an accident and one reads as a
             // suggestion; four is the ceiling because a row of chips is a hint, not a menu.
             assertThat(machine.getValue().get(language).size())
@@ -109,7 +109,7 @@ class ExampleQuestionsTest {
     @DisplayName("no question is blank, and none is duplicated within a machine")
     void theQuestionsAreDistinctAndReal() throws IOException {
         JsonNode machines = examples().get("machines");
-        machines.fields().forEachRemaining(machine -> List.of("de", "en").forEach(language -> {
+        machines.properties().forEach(machine -> List.of("de", "en").forEach(language -> {
             Set<String> seen = new HashSet<>();
             machine.getValue().get(language).forEach(example -> {
                 String question = example.get("question").asText();

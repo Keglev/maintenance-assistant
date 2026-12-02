@@ -193,7 +193,7 @@ class ProtocolUploadGuardsIT {
 
     private MockMultipartHttpServletRequestBuilder upload(String username, MockMultipartFile file) {
         MockMultipartHttpServletRequestBuilder builder =
-                (MockMultipartHttpServletRequestBuilder) multipart("/api/protocols")
+                multipart("/api/protocols")
                         .file(file)
                         .param("machine", "PR-03")
                         .param("type", "STOERUNG")

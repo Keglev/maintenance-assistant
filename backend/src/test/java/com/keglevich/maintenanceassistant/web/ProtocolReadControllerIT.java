@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -20,10 +19,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.keglevich.maintenanceassistant.support.KeycloakJwts.keycloakToken;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -191,17 +190,5 @@ class ProtocolReadControllerIT {
         return new ProtocolDocumentService.ProtocolDocument(
                 new ByteArrayResource(bytes), "PR-03-E-47-Druckabfall.txt",
                 "text/plain;charset=UTF-8", bytes.length);
-    }
-
-    private static Jwt keycloakToken(String username, String... realmRoles) {
-        return Jwt.withTokenValue("test-token")
-                .header("alg", "RS256")
-                .claim("iss", "http://localhost:8081/realms/maintenance")
-                .claim("aud", List.of("backend"))
-                .claim("azp", "frontend")
-                .claim("sub", "00000000-0000-0000-0000-0000000000" + username.length())
-                .claim("preferred_username", username)
-                .claim("realm_access", Map.of("roles", List.of(realmRoles)))
-                .build();
     }
 }

@@ -2,11 +2,11 @@
 # =============================================================================
 # report-relevant.sh - Decides whether a CI run on main brings new tier reports
 # Usage: .github/scripts/docs/report-relevant.sh <workflow> <sha>
-#   <workflow>  the CI workflow that triggered docs.yml: backend-ci | frontend-ci
+#   <workflow>  the CI workflow that triggered docs-reports.yml: backend-ci | frontend-ci
 #   <sha>       the commit that CI run built (workflow_run.head_sha)
 #
 # Produces: name=backend|frontend and relevant=true|false in $GITHUB_OUTPUT.
-# docs.yml publishes the tier's coverage and API reference only on true.
+# docs-reports.yml publishes the tier's coverage and API reference only on true.
 #
 # WHY: a CI run on main also follows a change that leaves the reports as they
 # were (a version bump, a dependency update, the Dockerfile), and the frontend

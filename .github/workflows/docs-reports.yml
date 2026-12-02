@@ -1,0 +1,177 @@
+name: docs-reports
+
+# =============================================================================
+# docs-reports.yml - Publishes the coverage and API reports of one tier into its
+# subfolder of gh-pages.
+#
+# Usage: frontend-ci or backend-ci succeeded on a push to main. The tier's
+# reports publish only when the tier's src changed since the published commit
+# (report-relevant.sh). docs-site.yml publishes the site at the root of the same
+# branch.
+#
+# Produces: one gh-pages commit under backend/ or frontend/ when the tier's
+# reports changed, recording the CI commit in <tier>/published-commit.txt.
+#
+# FAILURE MODE: red when an artifact is missing, a report step fails or staging
+# finds no source tree; green without a publish when report-relevant.sh finds
+# the tier unchanged or the publish guard skips a stale or unchanged subtree (I6).
+#
+# THE INVARIANTS enforced here (docs-site.yml holds I1, I3 and I5):
+#   I2  A report publish never touches the site or the other project. It sets
+#       destination_dir, and the action deletes only inside it (peaceiris/
+#       actions-gh-pages README, at the pinned commit).
+#   I4  At most one publish step runs per workflow run; none when I6 skips it.
+#   I6  A run never replaces a newer publish of its area: publish-guard.sh skips
+#       a run whose commit the recorded one already contains (queued runs start
+#       in any order), and a run whose output equals the published area.
+# =============================================================================
+
+on:
+  workflow_run:
+    workflows: [frontend-ci, backend-ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write # pushes to the gh-pages branch
+  actions: read # downloads artifacts from the triggering CI run
+
+# THE SAME GROUP AS docs-site.yml: every job here pushes to gh-pages, and the
+# site job reads gh-pages before it replaces it (I1 there). Serialized, never
+# cancelled: cancelling a run in flight would silently drop a published report,
+# and two concurrent pushes would collide on a non-fast-forward.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+  # Without it only one run may wait and a newer one replaces it, so a publish
+  # would be skipped; with it up to 100 wait (GitHub's limit).
+  queue: max
+
+jobs:
+  # Decides which tier's reports this run concerns and whether its source or
+  # tests changed since the commit gh-pages records (report-relevant.sh). A
+  # workflow_run trigger cannot filter by paths, so this is where a version bump
+  # or a dependency update stops short of rebuilding the reports.
+  changes:
+    # Only a CI run on a push to main of this repository counts; the branches
+    # filter matches a branch NAME, which a fork can share.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.gate.outputs.name }}
+      relevant: ${{ steps.gate.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # The event values reach the script through env, never as expressions inside it.
+      - name: Compare the tier's source with the published commit
+        id: gate
+        env:
+          SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/scripts/docs/report-relevant.sh "$SOURCE_WORKFLOW" "$SHA"
+
+  reports:
+    name: publish ${{ github.event.workflow_run.name }} reports
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      # The OpenAPI render needs the build script, and the publish guard the full
+      # history, so the repository is checked out here too.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # Artifacts live on the CI run, not on this one, so the run id is explicit.
+      # CI uploads them only from main, so pull requests can never publish.
+      # The paths match what build-openapi-docs.sh looks for.
+      - name: Download coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.changes.outputs.name }}-coverage
+          path: target/reports/${{ needs.changes.outputs.name }}-coverage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download API documentation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.changes.outputs.name }}-api-docs
+          path: target/reports/${{ needs.changes.outputs.name }}-api-docs
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 26
+
+      # Two runs over the same code must give the same tree, or every publish
+      # rewrites dated pages and an unchanged report is never a no-op. Before the
+      # injection and the staging, which copy these directories as they stand.
+      - name: Normalise the reports
+        env:
+          NAME: ${{ needs.changes.outputs.name }}
+        run: |
+          node .github/scripts/docs/normalize-reports.mjs \
+            "target/reports/$NAME-coverage" "target/reports/$NAME-api-docs"
+
+      # The backend artifact is a raw OpenAPI document, which is not something a
+      # reviewer reads. Redocly renders it through the same script the site build
+      # calls, so the published page cannot drift from a local build.
+      - name: Render the OpenAPI reference
+        if: needs.changes.outputs.name == 'backend'
+        run: bash .github/scripts/docs/build-openapi-docs.sh .
+
+      # Every published surface carries the same way back to the documentation
+      # site. These three are generated by tools that own their whole page —
+      # JaCoCo, istanbul, Compodoc — so a reader who follows a link into one has
+      # no route back except editing the URL. The Redocly page gets the identical
+      # anchor from the same script, one step above.
+      #
+      # AFTER the download and BEFORE the staging step, because that step copies
+      # these directories exactly as they stand. The Compodoc reference is frontend only.
+      - name: Inject the back-to-docs anchor into the coverage and Compodoc pages
+        env:
+          NAME: ${{ needs.changes.outputs.name }}
+        run: |
+          bash .github/scripts/docs/inject-back-to-docs.sh "target/reports/$NAME-coverage/index.html"
+          if [ "$NAME" = "frontend" ]; then
+            bash .github/scripts/docs/inject-back-to-docs.sh target/reports/frontend-api-docs/index.html
+          fi
+
+      - name: Stage the report subtree
+        env:
+          NAME: ${{ needs.changes.outputs.name }}
+        run: bash .github/scripts/docs/stage-report-subtree.sh "$NAME"
+
+      # The CI commit, not github.sha: under workflow_run that is main's head.
+      - name: Skip an out-of-order or unchanged publish
+        id: guard
+        env:
+          NAME: ${{ needs.changes.outputs.name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          bash .github/scripts/docs/publish-guard.sh "$NAME/published-commit.txt" "$SHA" \
+            "target/publish/$NAME"
+
+      # I2. destination_dir scopes the deletion to this project's subtree, so the
+      # site at the root and the other project's reports cannot be touched — see
+      # the README quotation in the header. A page that stops being generated is
+      # removed rather than kept forever.
+      - name: Publish ${{ needs.changes.outputs.name }} reports to gh-pages
+        if: steps.guard.outputs.publish == 'true'
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: target/publish/${{ needs.changes.outputs.name }}
+          publish_branch: gh-pages
+          destination_dir: ${{ needs.changes.outputs.name }}
+          commit_message: 'docs: publish ${{ needs.changes.outputs.name }} coverage and API reference'

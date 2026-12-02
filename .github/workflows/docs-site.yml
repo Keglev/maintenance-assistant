@@ -1,0 +1,145 @@
+name: docs-site
+
+# =============================================================================
+# docs-site.yml - Builds the documentation site and publishes it at the root of
+# gh-pages.
+#
+# Usage: a push to main under docs/** (or to this file) renders the diagrams, builds the site with Pandoc and publishes it.
+# docs-reports.yml publishes the coverage and API reports into their subfolders
+# of the same branch.
+#
+# Produces: one gh-pages commit when the site changed, recording its commit in
+# published-commit.txt at the root.
+#
+# FAILURE MODE: red when the build fails or the report subtrees cannot be carried
+# over (I5); green without a commit when the publish guard skips a stale or
+# unchanged site (I6).
+#
+# keep_files is not used: it made the site append-only, so a renamed page stayed
+# published and reachable from nowhere. The job carries the report subtrees over
+# instead, so "replace everything" is safe and deletion works.
+#
+# THE INVARIANTS, in the order they are enforced below:
+#   I1  The site publish never deletes a report subtree: it checks gh-pages out
+#       and copies backend/ and frontend/ into the build output first.
+#   I3  Anything at the root the site build did not produce is deleted on the
+#       next site publish; .nojekyll therefore comes from build-docs.sh.
+#   I4  At most one publish step runs per workflow run; none when I6 skips it.
+#   I5  A run that cannot find the report subtrees to carry over FAILS rather
+#       than publishing a site without them. The one exception is a first-ever
+#       publish, where gh-pages does not exist at all; see that step.
+#   I6  A run never replaces a newer publish of its area: publish-guard.sh skips
+#       a run whose commit the recorded one already contains (queued runs start
+#       in any order), and a run whose output equals the published area.
+# I2 belongs to the reports and is enforced in docs-reports.yml.
+# =============================================================================
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs-site.yml'
+
+permissions:
+  contents: write # pushes to the gh-pages branch
+
+# THE SAME GROUP AS docs-reports.yml, and load-bearing for I1. A concurrency
+# group spans every workflow of the repository that names it. This job READS
+# gh-pages and then REPLACES it; a reports publish in between would write a
+# subtree this job has already read and is about to overwrite with the older
+# copy. Serialising the group closes that window: never cancel-in-progress here,
+# and never a group of its own.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+  # Without it only one run may wait and a newer one replaces it, so a publish
+  # would be skipped; with it up to 100 wait (GitHub's limit).
+  queue: max
+
+jobs:
+  site:
+    name: build and publish site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      # Full history: the publish guard tests whether the published commit
+      # already contains this one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 26
+
+      # From pandoc's own release and PINNED — the publishing half of the pair with
+      # docs-pr-check.yml, and the reasoning lives there: a 2026-08-19 run stalled ~14 minutes in
+      # `apt-get install pandoc` against an Ubuntu mirror. This is the workflow that actually
+      # publishes, so a stall here means the site silently does not update.
+      #
+      # PIN — BUMP THIS DELIBERATELY, and in step with docs-pr-check.yml. The two must install the
+      # same pandoc or the gate stops predicting what the publish produces.
+      - name: Install Pandoc
+        env:
+          PANDOC_VERSION: '3.1.3'
+        run: |
+          curl -fsSL --connect-timeout 15 --max-time 180 --retry 1 --retry-delay 5 \
+            -o /tmp/pandoc.deb \
+            "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          sudo dpkg -i /tmp/pandoc.deb
+          pandoc --version | head -1
+
+      # .mmd sources are versioned, the rendered SVGs are not; they are produced
+      # here so the published site always matches the current diagram sources.
+      - name: Render mermaid diagrams
+        run: node docs/scripts/generate-diagrams.mjs
+
+      # The build is a script, not inline YAML, so the same command produces the
+      # same site on a laptop, in this job, and in the pull-request gate.
+      - name: Build docs site
+        run: bash .github/scripts/docs/build-docs.sh .
+
+      # I1. The site build produces no reports — they come from the CI runs that
+      # generate them — so the currently published copies are read back and folded
+      # into the output before anything is published.
+      #
+      # continue-on-error IS THE FIRST-PUBLISH ESCAPE, and the only one: on a
+      # repository where gh-pages does not exist yet this checkout fails, the step
+      # below sees outcome != success, says so, and lets an empty site through.
+      # Every other failure — a branch that exists without backend/ or frontend/ —
+      # is caught by the script and stops the run (I5).
+      - name: Check out the published site
+        id: published
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+          fetch-depth: 1
+
+      - name: Carry the report subtrees over
+        env:
+          OUTCOME: ${{ steps.published.outcome }}
+        run: bash .github/scripts/docs/carry-report-subtrees.sh gh-pages target/docs "$OUTCOME"
+
+      # Queued runs may start out of order; an older commit must not replace a
+      # newer site, and an unchanged site is not committed again (I6). Writes the
+      # marker the next run compares against when it decides to publish.
+      - name: Skip an out-of-order or unchanged publish
+        id: guard
+        env:
+          SHA: ${{ github.sha }}
+        run: bash .github/scripts/docs/publish-guard.sh published-commit.txt "$SHA" target/docs
+
+      # No keep_files and no destination_dir: the branch becomes this directory.
+      # That is only safe because the step above put the reports back into it.
+      - name: Publish site to gh-pages
+        if: steps.guard.outputs.publish == 'true'
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./target/docs
+          publish_branch: gh-pages
+          commit_message: 'docs: publish site for ${{ github.sha }}'

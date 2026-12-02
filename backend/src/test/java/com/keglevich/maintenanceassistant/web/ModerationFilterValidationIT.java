@@ -13,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -21,8 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
+import static com.keglevich.maintenanceassistant.support.KeycloakJwts.keycloakTokenWithSubject;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -252,18 +251,7 @@ class ModerationFilterValidationIT {
     }
 
     private org.springframework.test.web.servlet.request.RequestPostProcessor as(String role) {
-        return authentication(jwtAuthenticationConverter.convert(keycloakToken(role)));
-    }
-
-    private static Jwt keycloakToken(String role) {
-        return Jwt.withTokenValue("test-token")
-                .header("alg", "RS256")
-                .claim("iss", "http://localhost:8081/realms/maintenance")
-                .claim("aud", List.of("backend"))
-                .claim("azp", "frontend")
-                .claim("sub", "00000000-0000-0000-0000-000000000005")
-                .claim("preferred_username", role)
-                .claim("realm_access", Map.of("roles", List.of(role)))
-                .build();
+        return authentication(jwtAuthenticationConverter.convert(
+                keycloakTokenWithSubject("00000000-0000-0000-0000-000000000005", role, role)));
     }
 }

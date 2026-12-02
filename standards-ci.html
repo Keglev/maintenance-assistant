@@ -252,7 +252,7 @@
         <li><strong>The tier reports on gh-pages are rebuilt only when
         the tier’s source or tests changed.</strong> A
         <code>workflow_run</code> trigger cannot filter by paths, so
-        docs.yml decides in a first job (report-relevant.sh): it
+        docs-reports.yml decides in a first job (report-relevant.sh): it
         compares <code>backend/src</code> or <code>frontend/src</code>
         between the commit gh-pages records for that tier and the CI
         commit, and the publish job runs only on a difference. Comparing

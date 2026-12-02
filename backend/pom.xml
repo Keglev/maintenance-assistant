@@ -214,6 +214,19 @@
         </executions>
       </plugin>
 
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <showWarnings>true</showWarnings>
+          <compilerArgs>
+            <arg>-Xlint:all</arg>
+            <arg>-Xmaxwarns</arg>
+            <arg>1000</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+
       <!-- Exposes each dependency's resolved path as ${groupId:artifactId:type}, which is
            how the test plugins below point -javaagent at the mockito-core jar without
            hardcoding a version or a repository layout. -->

@@ -78,7 +78,7 @@ seeded corpus has to create it and remove it again, as `DuplicateSimilarityCalib
 
 ## When they run
 
-Once a month, on the 2nd at 03:40 UTC, and by hand after any change to the chat model, the prompt
+Once a month, on the 10th at 03:40 UTC, and by hand after any change to the chat model, the prompt
 or the embedding model. One run costs roughly EUR 0.03 (measured on 2026-11-16: the embedding of
 the test queries is priced in the run's report; the indexing and the chat answers follow from the
 unit costs in [ADR-002](adr/ADR-002-eu-hosted-llm-provider.html)). The schedule is the `schedule:`
